@@ -18,6 +18,38 @@ def terminal_reason(task, returned, c12_contact=False):
     return TASKS[task].evaluation_adapter().terminal_reason(returned, c12_contact)
 
 
+def lift_guard_snapshot(env):
+    """Pre-step clamp counters and wrist heights of the T10 pre-grasp lift guard; None for other tasks."""
+    counts = getattr(env, '_b320_carton_prelock_lift_clamp_count', None)
+    if not isinstance(counts, dict):
+        return None
+    return {side: dict(count=int(counts[side]), z=float(getattr(env, f'_{side}_tcp_pose')[2])) for side in counts}
+
+
+def lift_guarded_sides(env, before):
+    """Sides whose wrist height the native lift guard held during this step: side -> pre-step height."""
+    if before is None:
+        return {}
+    counts = env._b320_carton_prelock_lift_clamp_count
+    return {side: info['z'] for side, info in before.items() if int(counts[side]) > info['count']}
+
+
+def first_command_delivered(received, requested, guard_z=None):
+    """The first policy command reached the native controller unchanged.
+
+    The one native exception is T10's pre-grasp lift guard: until both hands hold
+    the carton it keeps each wrist from rising, so a guarded side may have a target
+    height between its previous and its requested height. Its X/Y, rotation and
+    hand targets must still match exactly.
+    """
+    exact = received['rotation_geodesic_rad'] < 1e-10 and received['hand_max_abs'] < 1e-10
+    if guard_z is None:
+        return exact and received['position_max_abs'] < 1e-10
+    applied = received['high_level_command'][:3]
+    xy = max(abs(applied[i] - float(requested[i])) for i in (0, 1))
+    return exact and xy < 1e-10 and guard_z - 1e-10 <= applied[2] <= float(requested[2]) + 1e-10
+
+
 def task_setting_contract(job):
     """Require an approved B setting to be applied before the native reset.
 
@@ -110,6 +142,7 @@ def run(env, job, output, number, seed, capture):
                 timing['inference'] += time.monotonic()-before
                 for action_index, action in enumerate(actions):
                     tick = physics_tick(env); before = time.monotonic()
+                    guard = lift_guard_snapshot(env) if executed == 0 else None
                     returned = native_return(control.step(action))
                     command = control.last_command
                     live_state(env)  # Validate finite measured state, including terminal actions.
@@ -119,9 +152,14 @@ def run(env, job, output, number, seed, capture):
                     reason = adapter.terminal_reason(returned, env=env)
                     if executed == 1:
                         received = command_readback(env, command)
+                        guarded = lift_guarded_sides(env, guard)
+                        for side, value in received.items():
+                            value['native_lift_guard'] = None if side not in guarded else dict(
+                                previous_z=guarded[side], requested_z=float(command[side][2]),
+                                applied_z=value['high_level_command'][2])
                         write_new(folder/'FIRST_COMMAND_RECEIVED.json', received)
-                        require(all(v['position_max_abs']<1e-10 and v['hand_max_abs']<1e-10
-                                    and v['rotation_geodesic_rad']<1e-10 for v in received.values()),
+                        require(all(first_command_delivered(value, command[side], guarded.get(side))
+                                    for side, value in received.items()),
                                 'Native high-level command readback changed')
                     before = time.monotonic()
                     events.write(json.dumps(json_safe(dict(step=executed, request=request_index,

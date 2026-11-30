@@ -1,14 +1,16 @@
 # Submitting to the HandsOn leaderboard
 
 The [HandsOn leaderboard](../docs/leaderboard.md) accepts results from any team.
-Each submission follows the frozen evaluation protocol **`handson-eval-v1`** and
-is sent as a pull request. Each entry carries one of three statuses:
+Each submission follows the evaluation protocol **`handson-eval-v1`** and is
+sent as a pull request. The table shows who produced each score:
 
-| Status | Meaning |
+| Evaluation | Meaning |
 | --- | --- |
-| **HandsOn team** | Evaluated by the maintainers (paper models, GPT-6, Fable 5.2). |
-| **Verified** | Submitted by its authors on the public trials. The maintainers then reran the released system on hidden seeds and the two results agree. |
-| **Self-reported** | Submitted by its authors and checked by CI, but not yet verified. Shown separately from ranked entries. |
+| **HandsOn team** | Evaluated by the maintainers (paper models, GPT-6, GPT-6.2 Astra, Fable 5.2). |
+| **Self-reported** | Run by its authors with the released evaluator, checked by CI and reviewed by the maintainers. Ranked with the other entries. |
+
+Listed systems release their code, weights and a technical report (see
+[rules](#rules)), so anyone can rerun them.
 
 ## Tracks
 
@@ -29,21 +31,33 @@ Planned trials without a scored outcome count as failures.
   of this repository. It uses PhysX, 30 Hz actions, the packaged 3×P75 time
   budgets, the native task checkers and the three-camera EEF52 interface from
   [the policy contract](../docs/custom_policy_integration.md).
-  - The suite records the git commit and the hashes of the files that define
-    seeds, settings, language, budgets and cameras.
-  - A protocol change gets a new version; results are never mixed across versions.
-- **Public trials.** Every `(task, trial)` has a fixed seed derived from
-  `sha256(["handson-eval-v1", "public", task, trial])`.
+  - The suite records every evaluator commit used in a run and the hashes of
+    the files that define seeds, settings, language, budgets and cameras.
+    Those files are fixed for `handson-eval-v1`.
+- **Candidate seeds.** Every task has one public, ordered list of candidates.
+  Candidate `i` has the seed `sha256(["handson-eval-v1", "public", task, i])`.
   - The seed selects the task setting, reset layout, camera jitter, goal and instruction.
   - `python -m handson.evaluation.suite manifest --track <track>` prints the list.
-  - Track lists are prefixes of one frozen list of 100 seeds per task.
-- **Hidden trials.** The maintainers hold a key that generates further seeds
-  for the same tasks. They are used only for verification.
+- **Trials.** A task's trials are its first candidates in list order whose
+  reset succeeds. When the native reset rejects a candidate before the policy
+  acts (`RecordingOriginStabilityError`, for example a settling timeout or a
+  reset drift limit), the suite skips it and the next candidate takes the trial
+  slot. A task may examine up to twice its planned trials.
+  - Reset outcomes can differ between GPUs, drivers and simulator builds, so two
+    runs may accept slightly different seeds. Each skipped candidate stays in
+    `results.jsonl` with its reason and evidence, and is not scored.
+  - A skip is decided before the policy receives an observation. Errors after
+    the reset are never skipped.
 - **Scored attempt.** Each trial is scored on its first completed attempt.
-  - Only infrastructure errors (an evaluator crash, a lost policy connection)
-    are retried, at most three attempts by default.
+  - Errors (an evaluator crash, a lost policy connection) are retried, at most
+    three attempts per evaluator commit by default. A completed or skipped
+    candidate is never run again.
   - Every attempt stays in the run directory and must be included in the
     uploaded artifacts.
+- **T10 Lift Carton.** Until both hands hold the carton, the task's native
+  lift guard keeps the wrists from rising. The first-command check accepts a
+  wrist height held by this guard and still requires the other command fields
+  to arrive unchanged.
 
 ## Rules
 
@@ -58,8 +72,9 @@ Planned trials without a scored outcome count as failures.
    or evaluation feedback may be used for training, tuning or model selection.
    This applies to every track.
 4. **No evaluation feedback.** Do not train, tune, select checkpoints or edit
-   prompts using outcomes of the public or hidden trials. Do not rerun a
-   completed trial to get a better outcome.
+   prompts using outcomes of evaluation trials. Do not collect or generate
+   training data at the published candidate seeds. Do not rerun a completed
+   trial, or skip a candidate, to get a better outcome.
 5. **Policy inputs only.** Use the three camera images, the measured 52-D state
    and the instruction. Do not read simulator ground truth, checker state or
    files written by the evaluator. Do not modify the evaluator, budgets or
@@ -70,10 +85,16 @@ Planned trials without a scored outcome count as failures.
    - Each episode starts from the same frozen system with empty episode memory.
    - Report the model-call budget in `interface.max_model_calls_per_trial`, and
      include the call logs in the artifacts.
-7. **Disclosure.** Declare training data, external robot data and the
-   pretrained initialization in `metadata.yaml`. A paper or technical report
-   is expected. Verification requires the evaluated weights (or a callable API
-   model version) and inference code to be public.
+7. **Disclosure and release.** Declare training data, external robot data and
+   the pretrained initialization in `metadata.yaml`. A listed entry links to
+   - a paper or technical report describing the method,
+   - public inference and deployment code (training code if released),
+   - the evaluated weights; if they are finetuned from a pretrained model,
+     those pretrained weights must be public too,
+   - the raw run directories.
+
+   Prompted foundation models accessed through an API link the pinned model
+   version and the public harness and prompts instead of weights.
 
 The maintainers may mark, move or remove entries that do not follow these
 rules, and will state the reason in the pull request.
@@ -94,8 +115,11 @@ rules, and will state the reason in the pull request.
    [policy integration](../docs/custom_policy_integration.md). Put a checkpoint
    identity in the server metadata and pass it as `--policy-metadata`.
 3. **Run the track.** The run is resumable: rerun the same command after an
-   interruption. Use `--shard i/n` with one output directory per machine, and
-   `--dry-run` to print the evaluator commands.
+   interruption. Use `--shard i/n` (it splits whole tasks) with one output
+   directory per machine, and `--dry-run` to print the evaluator commands.
+   `--previous <run> ...` reads earlier run directories of the same track, for
+   example shards from another machine, and does not rerun their completed or
+   skipped candidates.
 
    ```bash
    python -m handson.evaluation.suite run --track multi_task --output runs/my-model \
@@ -130,38 +154,40 @@ rules, and will state the reason in the pull request.
    into the submission directory and fill it in.
 7. **Check and open a pull request.** Run the check below, then open a pull
    request that adds only `leaderboard/submissions/<id>/`. CI runs the same
-   check. After merging, the maintainers rebuild the published table, and the
-   entry appears as **Self-reported** until verified.
+   check. After review and merging, the maintainers rebuild the published
+   table, and the entry appears in the ranking as **Self-reported**.
 
    ```bash
    python -m handson.evaluation.suite check leaderboard/submissions/<id> --git-repo . --git-ref origin/main
    ```
 
    It confirms all of the following:
-   - every planned trial has a scored outcome on the public seeds;
+   - each task examined its candidates in list order, skipped only reset
+     rejections, and every planned trial has a scored outcome;
    - the scores recompute from the rows;
    - one execution setting was used throughout;
-   - the evaluator commit is on `main` and the protocol files are unmodified;
-   - the metadata is complete.
+   - every evaluator commit is on `main` and the protocol files are unmodified;
+   - the metadata is complete and links the report, code, weights and artifacts.
 
-## Verification
+## Review
 
-When `submission.request_verification` is `true` and the weights or API are
-available, the maintainers:
+The maintainers review each pull request before merging: the metadata, the
+released links, the raw artifacts and the skipped candidates. Tasks that skip
+unusually many candidates are re-checked by running the same seeds without a
+policy (`python -m handson.evaluation --task <task> --seed <seed> --diagnostic-steps 90`).
 
-1. rerun the system on **10 hidden seeds per task** (660 episodes, or 500 for
-   `single_task`), with the same evaluator commit (packed with `export-source`
-   for cluster nodes without git) and execution settings;
-2. compare the hidden rerun with the submitted public score;
-3. record the result in [`verifications.json`](verifications.json) and rebuild
-   the published table with `python tools/build_leaderboard.py`.
+The maintainers may rerun any listed system from its released code and
+weights. They may add a note to an entry in [`annotations.json`](annotations.json),
+which stars it in the table, take it out of the ranking or remove it, and state
+the reason in a pull request.
 
-The entry becomes **Verified** when the task-macro difference is within 1.96
-combined standard errors. Otherwise it stays **Self-reported**, and the
-pull request explains why.
+## Runs started before the candidate rule
 
-Systems that cannot be released stay **Self-reported**. They can be verified
-if their authors keep a policy endpoint reachable during the rerun.
+Run directories started with an earlier evaluator commit keep their layout:
+trial `i` there is candidate `i`. Rerun the same `suite run` command with the
+current commit. Completed trials are kept, reset rejections are skipped and
+replaced by the next candidates, and trials that ended in an error (for
+example the earlier T10 first-command check) are rerun.
 
 ## Licence
 

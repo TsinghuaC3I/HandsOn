@@ -7,7 +7,9 @@
 
 Entries come from three sources: the manuscript's trained models, the HandsOn
 team's prompted-controller runs (GPT-6, GPT-6.2 Astra, Fable 5.2), and pull-request
-submissions under ``leaderboard/submissions`` (see leaderboard/README.md).
+submissions under ``leaderboard/submissions`` (see leaderboard/README.md). Submitted
+scores are produced by their authors; maintainer notes in ``leaderboard/annotations.json``
+star an entry, take it out of the ranking or remove it.
 """
 
 import argparse
@@ -23,10 +25,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "docs" / "results"
 SUBMISSIONS = ROOT / "leaderboard" / "submissions"
-VERIFICATIONS = ROOT / "leaderboard" / "verifications.json"
+ANNOTATIONS = ROOT / "leaderboard" / "annotations.json"
 TABLE = ROOT / "docs" / "leaderboard.md"
 BEGIN, END = "<!-- leaderboard-table:begin -->", "<!-- leaderboard-table:end -->"
-STATUS_LABEL = {"handson_team": "HandsOn team", "verified": "Verified", "self_reported": "Self-reported"}
+STATUS_LABEL = {"handson_team": "HandsOn team", "self_reported": "Self-reported"}
 
 # Core and Transfer success rates are the one-decimal values in the manuscript.
 PAPER_MODELS = [
@@ -160,22 +162,21 @@ def team_entries(fable, gpt62):
 
 
 def submission_entries():
-    """Pull-request submissions that pass the leaderboard check, with their status."""
+    """Pull-request submissions that pass the leaderboard check, with any maintainer note."""
     import yaml
     from handson.evaluation import leaderboard as lb
-    records = json.loads(VERIFICATIONS.read_text())["entries"]
+    notes = json.loads(ANNOTATIONS.read_text())["entries"]
     entries = []
     folders = sorted(p for p in SUBMISSIONS.iterdir() if p.is_dir()) if SUBMISSIONS.is_dir() else []
     for folder in folders:
         report = lb.validate_submission(folder, git_repo=ROOT)
         if report["errors"]:
             raise SystemExit(f"{folder.name} fails the leaderboard check: {report['errors'][0]}")
-        status = records.get(folder.name, {}).get("status")
-        if status == "rejected":
+        note = notes.get(folder.name, {})
+        if note.get("removed"):
             continue
         meta = yaml.safe_load((folder / "metadata.yaml").read_text())
         summary = json.loads((folder / "summary.json").read_text())
-        evaluation = "verified" if status == "verified" else "self_reported"
         suites, overall = summary["suites"], summary["overall"]
         execution = summary["execution"]
         entry = {
@@ -185,12 +186,13 @@ def submission_entries():
             "overall_percent": overall["percent"] if overall else None,
             "core_successes": suites["core"]["successes"], "core_trials": suites["core"]["planned"],
             "overall_derived_from_rounded_suite_rates": False,
-            "protocol": (f"{lb.PROTOCOL} public trials ({lb.TRACKS[summary['track']]['label']}); "
-                         f"{execution['transport']}, horizon {execution['action_horizon']}"),
+            "protocol": (f"{lb.PROTOCOL} ({lb.TRACKS[summary['track']]['label']}); "
+                         f"{execution['transport']}, horizon {execution['action_horizon']}; "
+                         f"{summary['counts']['reset_rejected']} reset-rejected candidates skipped"),
             "source": f"leaderboard/submissions/{folder.name}",
-            "track": summary["track"], "evaluation": evaluation,
+            "track": summary["track"], "evaluation": "self_reported",
             "contributor": meta["submission"]["team"],
-            "ranked": evaluation == "verified" and overall is not None,
+            "ranked": overall is not None and note.get("ranked", True),
             "submission_id": folder.name, "listed_at": f"{folder.name[:4]}-{folder.name[4:6]}-{folder.name[6:8]}",
             "ci95_percent": (overall or suites["core"])["ci95_percent"],
             "links": {key: meta["links"].get(key) for key in ("report", "code", "checkpoint", "artifacts")},
@@ -198,8 +200,8 @@ def submission_entries():
         if "transfer" in suites:
             entry.update(transfer_successes=suites["transfer"]["successes"],
                          transfer_trials=suites["transfer"]["planned"])
-        if status == "verified":
-            entry["verification"] = {k: v for k, v in records[folder.name].items() if k != "status"}
+        if note.get("note"):
+            entry["annotation"] = note["note"]
         entries.append(entry)
     return entries
 
@@ -232,7 +234,7 @@ def _percent(value):
 
 
 def table(board):
-    """Markdown table: ranked rows (ties share a rank), then self-reported and core-only rows."""
+    """Markdown table: ranked rows (ties share a rank), then unranked and core-only rows, then notes."""
     lines = ["| Rank | Model | Core-50 | Transfer-16 | Overall | Evaluation |",
              "| ---: | --- | ---: | ---: | ---: | --- |"]
     ranked = [row for row in board["models"] if row["ranked"]]
@@ -244,6 +246,9 @@ def table(board):
     for row in board["models"]:
         if not row["ranked"]:
             lines.append(_row("-", row))
+    notes = [f"\\* {row['model']}: {row['annotation']}" for row in board["models"] if row.get("annotation")]
+    if notes:
+        lines.extend([""] + notes)
     return "\n".join(lines)
 
 
@@ -254,6 +259,8 @@ def _row(rank, row):
         name = f"[{name}]({source[len('docs/'):]})"
     elif source.startswith("leaderboard/"):
         name = f"[{name}](../{source})"
+    if row.get("annotation"):
+        name += " \\*"
     transfer = "not evaluated" if row["transfer_percent"] is None else _percent(row["transfer_percent"])
     overall = "not ranked" if row["overall_percent"] is None else _percent(row["overall_percent"])
     return (f"| {rank} | {name} | {_percent(row['core_percent'])} | {transfer} | {overall} | "

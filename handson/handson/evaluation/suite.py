@@ -5,8 +5,11 @@
     python -m handson.evaluation.suite summarize runs/my-model --out leaderboard/submissions/<id>
     python -m handson.evaluation.suite check leaderboard/submissions/<id>
 
-Every trial runs ``python -m handson.evaluation`` once, in a fresh Isaac Sim worker,
-with the trial's public seed. Arguments after ``--`` go to that evaluator
+Every candidate runs ``python -m handson.evaluation`` once per attempt, in a fresh
+Isaac Sim worker, with the candidate's public seed. Each task evaluates its
+candidates in order. A candidate whose native reset is rejected before the
+policy acts is skipped and the next candidate takes its trial slot, until the
+task has its planned trials. Arguments after ``--`` go to the evaluator
 unchanged (policy transport, metadata and execution settings).
 """
 import argparse
@@ -27,6 +30,7 @@ from . import leaderboard as lb
 RESERVED = ("--task", "--config", "--seed", "--output", "--paper-trial", "--inspect-paper-trial",
             "--paper-variant", "--diagnostic-steps", "--max-policy-steps", "--worker", "--physics-backend",
             "--list", "--check")
+RUN_SCHEMA = "handson_suite_run_v2"
 
 
 def _now():
@@ -47,32 +51,35 @@ def _passthrough(args):
     return list(args)
 
 
-def _load_manifest(args):
-    if args.manifest is None:
-        rows = lb.manifest(args.track)
-    else:
-        rows = [json.loads(line) for line in Path(args.manifest).read_text().splitlines() if line.strip()]
-        if not rows or any(row.get("protocol") != lb.PROTOCOL or row.get("track") != args.track for row in rows):
-            raise SystemExit(f"{args.manifest} is not a {lb.PROTOCOL} {args.track} manifest")
-        if rows[0]["set"] == "public" and rows != lb.manifest(args.track):
-            raise SystemExit("A public manifest file must equal the packaged public trials")
-    return rows
-
-
-def _select(rows, args):
+def _select(plans, args):
+    """Tasks of this invocation; ``--shard i/n`` splits whole tasks across machines."""
     tasks = set(args.tasks.split(",")) if args.tasks else None
     if tasks:
-        unknown = tasks - {row["task"] for row in rows}
+        unknown = tasks - {plan["task"] for plan in plans}
         if unknown:
-            raise SystemExit(f"Tasks not in this manifest: {sorted(unknown)}")
+            raise SystemExit(f"Tasks not in this track: {sorted(unknown)}")
     index, count = (int(x) for x in args.shard.split("/")) if args.shard else (0, 1)
     if not 0 <= index < count:
         raise SystemExit("--shard must be i/n with 0 <= i < n")
-    return [row for i, row in enumerate(rows)
-            if i % count == index and (tasks is None or row["task"] in tasks)]
+    return [plan for i, plan in enumerate(plans)
+            if i % count == index and (tasks is None or plan["task"] in tasks)]
 
 
-def _prepare_run(output, rows, args, passthrough):
+def run_record(folder):
+    """SUITE.json of a run directory, with the evaluator list of older (single-evaluator) runs."""
+    path = Path(folder) / "SUITE.json"
+    if not path.is_file():
+        raise SystemExit(f"{folder} is not a suite run directory")
+    record = json.loads(path.read_text())
+    evaluators = record.get("evaluators") or [record.get("evaluator")]
+    if record.get("protocol") != lb.PROTOCOL or record.get("set", "public") != "public" or not all(
+            isinstance(e, dict) and e.get("protocol_files") == lb.PROTOCOL_FILE_SHA256 for e in evaluators):
+        raise SystemExit(f"{folder} is not a public {lb.PROTOCOL} run with the released protocol files")
+    return dict(record, evaluators=evaluators)
+
+
+def _prepare_run(output, plans, args, passthrough):
+    """Create or resume ``output``. Resuming with a newer evaluator commit keeps earlier attempts."""
     output.mkdir(parents=True, exist_ok=True)
     source = lb.identify_source()
     identity = lb.evaluator_identity(source)
@@ -89,60 +96,100 @@ def _prepare_run(output, rows, args, passthrough):
                          "(--allow-dirty records a run that cannot be submitted)")
     if identity["protocol_files"] != lb.PROTOCOL_FILE_SHA256:
         raise SystemExit(f"Protocol files differ from {lb.PROTOCOL}; use an unmodified release")
-    record = dict(schema="handson_suite_run_v1", protocol=lb.PROTOCOL, track=args.track, set=rows[0]["set"],
-                  manifest_sha256=lb.manifest_sha256(rows), evaluator=identity, evaluator_args=passthrough)
+    record = dict(schema=RUN_SCHEMA, protocol=lb.PROTOCOL, track=args.track,
+                  manifest_sha256=lb.manifest_sha256(plans), evaluator_args=passthrough)
     path = output / "SUITE.json"
     if path.exists():
-        previous = json.loads(path.read_text())
-        same = {k: previous.get(k) for k in record} == record
-        if not same:
-            raise SystemExit(f"{output} holds a run with a different protocol, manifest, evaluator commit "
-                             "or evaluator arguments; use a new output directory")
+        previous = run_record(output)
+        if previous.get("track") != args.track or previous.get("evaluator_args") != passthrough:
+            raise SystemExit(f"{output} holds a run with a different track or evaluator arguments; "
+                             "use a new output directory")
+        stored = json.loads(path.read_text())
+        evaluators = list(previous["evaluators"])
+        if identity["git_commit"] not in [e["git_commit"] for e in evaluators]:
+            evaluators.append(identity)
+            print(f"Resuming {output} with evaluator {identity['git_commit'][:12]}: completed and reset-rejected "
+                  "candidates are kept; unfinished candidates get a new retry budget", flush=True)
+        if stored.get("schema") != RUN_SCHEMA or stored.get("evaluators") != evaluators:
+            if stored.get("schema") != RUN_SCHEMA and (output / "MANIFEST.jsonl").is_file():
+                # Runs started before candidate skipping listed one row per fixed trial.
+                os.replace(output / "MANIFEST.jsonl", output / "MANIFEST.trials-v1.jsonl")
+            data = {k: v for k, v in stored.items() if k not in ("evaluator", "set")}
+            data.update(record, evaluators=evaluators, updated_utc=_now())
+            _write(path, data)
     else:
-        _write(path, dict(record, created_utc=_now(), source_check=source["check"]))
-        (output / "MANIFEST.jsonl").write_text("".join(lb._canonical(row) + "\n" for row in rows))
-    return record
+        evaluators = [identity]
+        _write(path, dict(record, evaluators=evaluators, created_utc=_now(), source_check=source["check"]))
+    manifest = output / "MANIFEST.jsonl"
+    if not manifest.exists():
+        manifest.write_text("".join(lb._canonical(plan) + "\n" for plan in plans))
+    return identity, evaluators
+
+
+def _defaults(runs):
+    """Run path -> commit for attempts that predate the recorded ``evaluator_commit``."""
+    return {str(Path(folder)): run_record(folder)["evaluators"][0]["git_commit"] for folder in runs}
 
 
 class Runner:
-    def __init__(self, output, passthrough, args):
-        self.output, self.passthrough, self.args = output, passthrough, args
+    def __init__(self, output, previous, passthrough, args, commit):
+        self.output, self.passthrough, self.args, self.commit = output, passthrough, args, commit
+        self.runs = [output, *previous]
+        self.defaults = _defaults(self.runs)
         self.lock = threading.Lock()
         self.running = {}
         self.stopping = False
-        self.done = self.failed = self.successes = 0
+        self.next = {}
+        self.done = self.failed = self.successes = self.rejected = 0
 
-    def attempts(self, row):
-        folder = lb.trial_dir(self.output, row["task"], row["trial"])
-        return sorted(p for p in folder.glob("attempt_[0-9][0-9]")) if folder.is_dir() else []
-
-    def pending(self, row):
-        attempts = self.attempts(row)
-        if any(lb.attempt_complete(p) for p in attempts):
-            return False
-        # Attempts stopped by Ctrl-C (or a killed runner) do not use the retry budget.
+    def budget_left(self, task, candidate):
+        """Attempts with the current evaluator commit; interrupted attempts do not count."""
         used = 0
-        for attempt in attempts:
+        for attempt in lb.attempt_dirs(self.runs, task, candidate):
             record = attempt / "ATTEMPT.json"
-            used += record.is_file() and json.loads(record.read_text()).get("exit_code") != "interrupted"
+            if not record.is_file():
+                continue
+            data = json.loads(record.read_text())
+            commit = data.get("evaluator_commit") or self.defaults.get(str(lb.run_root(attempt)))
+            used += data.get("exit_code") != "interrupted" and commit == self.commit
         return used < self.args.max_attempts
 
-    def command(self, row, attempt):
-        return [sys.executable, "-m", "handson.evaluation", "--task", row["task"], "--seed", str(row["seed"]),
+    def initial(self, plan):
+        trials, _, self.next[plan["task"]] = lb.assign(self.runs, plan)
+        return [(plan, candidate) for candidate in trials
+                if lb.candidate_state(self.runs, plan["task"], candidate)[0] == "open"
+                and self.budget_left(plan["task"], candidate)]
+
+    def replacement(self, plan):
+        """Next candidate for a trial slot freed by a reset rejection (caller holds the lock)."""
+        task = plan["task"]
+        while self.next[task] < plan["max_candidates"]:
+            candidate = self.next[task]
+            self.next[task] += 1
+            state, _ = lb.candidate_state(self.runs, task, candidate)
+            if state == "accepted":
+                return "filled", None
+            if state == "open":
+                return ("run", candidate) if self.budget_left(task, candidate) else ("unfilled", None)
+        return "unfilled", None
+
+    def command(self, plan, candidate, attempt):
+        seed = lb.public_seed(plan["task"], candidate)
+        return [sys.executable, "-m", "handson.evaluation", "--task", plan["task"], "--seed", str(seed),
                 "--output", str(attempt / "episode"), *self.passthrough]
 
-    def run_one(self, row, gpu):
-        folder = lb.trial_dir(self.output, row["task"], row["trial"])
+    def run_one(self, plan, candidate, gpu):
+        folder = lb.trial_dir(self.output, plan["task"], candidate)
         folder.mkdir(parents=True, exist_ok=True)
-        attempt = folder / f"attempt_{len(self.attempts(row)):02d}"
+        attempt = folder / f"attempt_{len(lb.attempt_dirs(self.runs, plan['task'], candidate)):02d}"
         attempt.mkdir()
         env = dict(os.environ)
         if gpu is not None:
             env["CUDA_VISIBLE_DEVICES"] = gpu
         started = time.monotonic()
         with open(attempt / "console.txt", "w") as log:
-            proc = subprocess.Popen(self.command(row, attempt), stdout=log, stderr=subprocess.STDOUT, env=env,
-                                    start_new_session=True)
+            proc = subprocess.Popen(self.command(plan, candidate, attempt), stdout=log, stderr=subprocess.STDOUT,
+                                    env=env, start_new_session=True)
             with self.lock:
                 self.running[proc.pid] = proc
             try:
@@ -159,33 +206,51 @@ class Runner:
         cache = attempt / "episode" / "scene-cache"
         if not self.args.keep_scene_cache and lb.attempt_complete(attempt) and cache.is_dir():
             shutil.rmtree(cache, ignore_errors=True)  # per-episode asset conversion workspace
-        _write(attempt / "ATTEMPT.json", dict(task=row["task"], trial=row["trial"], seed=row["seed"], gpu=gpu,
+        _write(attempt / "ATTEMPT.json", dict(task=plan["task"], candidate=candidate,
+               seed=lb.public_seed(plan["task"], candidate), evaluator_commit=self.commit, gpu=gpu,
                exit_code=code, wall_seconds=round(time.monotonic() - started, 1), finished_utc=_now()))
-        return lb.attempt_complete(attempt), attempt
+        return lb.attempt_state(attempt), attempt
 
     def worker(self, jobs, gpu, total):
         while not self.stopping:
             try:
-                row = jobs.get_nowait()
+                plan, candidate = jobs.get_nowait()
             except queue.Empty:
                 return
-            complete, attempt = self.run_one(row, gpu)
-            outcome = "error"
-            if complete:
+            task = plan["task"]
+            state, attempt = self.run_one(plan, candidate, gpu)
+            outcome, follow = "error", None
+            if state == "complete":
                 success = json.loads((attempt / "episode" / "RESULT.json").read_text()).get("success")
                 outcome = "success" if success else "failure"
-            retry = not complete and not self.stopping and self.pending(row)
+            elif state == lb.SKIPPED:
+                outcome = "reset rejected"
+            retry = state == "error" and not self.stopping and self.budget_left(task, candidate)
             with self.lock:
-                if complete:
+                if state == "complete":
                     self.done += 1
                     self.successes += outcome == "success"
-                elif not retry:
+                elif state == lb.SKIPPED and not self.stopping:
+                    self.rejected += 1
+                    follow = self.replacement(plan)
+                    if follow[0] == "filled":
+                        self.done += 1
+                    elif follow[0] == "unfilled":
+                        self.failed += 1
+                elif not retry and not self.stopping:
                     self.failed += 1
-                print(f"[{self.done + self.failed}/{total}] {row['task']} trial {row['trial']:03d} "
-                      f"seed {row['seed']} -> {outcome} ({attempt.name}, gpu {gpu})"
-                      + (" retrying" if retry else ""), flush=True)
+                note = " retrying" if retry else ""
+                if follow and follow[0] == "run":
+                    note = f" -> candidate {follow[1]:03d}"
+                elif follow and follow[0] == "unfilled":
+                    note = " -> no candidate left"
+                print(f"[{self.done + self.failed}/{total}] {task} candidate {candidate:03d} "
+                      f"seed {lb.public_seed(task, candidate)} -> {outcome} ({attempt.name}, gpu {gpu}){note}",
+                      flush=True)
             if retry:
-                jobs.put(row)
+                jobs.put((plan, candidate))
+            if follow and follow[0] == "run":
+                jobs.put((plan, follow[1]))
 
     def stop(self):
         self.stopping = True
@@ -199,22 +264,32 @@ class Runner:
 
 def cmd_run(args, passthrough):
     output = Path(args.output)
-    rows = _load_manifest(args)
-    selected = _select(rows, args)
-    _prepare_run(output, rows, args, passthrough)
-    runner = Runner(output, passthrough, args)
-    todo = [row for row in selected if runner.pending(row)]
-    print(f"{lb.PROTOCOL} {args.track}: {len(selected)} selected trials, {len(todo)} to run", flush=True)
+    plans = lb.manifest(args.track)
+    selected = _select(plans, args)
+    previous = [Path(folder) for folder in args.previous or []]
+    for folder in previous:
+        if run_record(folder)["track"] != args.track:
+            raise SystemExit(f"{folder} is a run of another track")
+    identity, _ = _prepare_run(output, plans, args, passthrough)
+    runner = Runner(output, previous, passthrough, args, identity["git_commit"])
+    try:
+        todo = [job for plan in selected for job in runner.initial(plan)]
+    except ValueError as exc:
+        raise SystemExit(str(exc))
+    planned = sum(plan["trials"] for plan in selected)
+    print(f"{lb.PROTOCOL} {args.track}: {len(selected)} tasks, {planned} planned trials, "
+          f"{len(todo)} candidates to run", flush=True)
     if args.dry_run:
-        for row in todo:
-            folder = lb.trial_dir(output, row["task"], row["trial"])
-            print(" ".join(runner.command(row, folder / f"attempt_{len(runner.attempts(row)):02d}")))
+        for plan, candidate in todo:
+            folder = lb.trial_dir(output, plan["task"], candidate)
+            attempt = folder / f"attempt_{len(lb.attempt_dirs(runner.runs, plan['task'], candidate)):02d}"
+            print(" ".join(runner.command(plan, candidate, attempt)))
         return
     gpus = args.gpus.split(",") if args.gpus else [None]
     slots = [gpu for gpu in gpus for _ in range(args.per_gpu)]
     jobs = queue.Queue()
-    for row in todo:
-        jobs.put(row)
+    for job in todo:
+        jobs.put(job)
     threads = [threading.Thread(target=runner.worker, args=(jobs, gpu, len(todo)), daemon=True) for gpu in slots]
     for thread in threads:
         thread.start()
@@ -226,40 +301,38 @@ def cmd_run(args, passthrough):
         runner.stop()
         raise SystemExit(130)
     print(f"Completed {runner.done}/{len(todo)} trials ({runner.successes} successes); "
-          f"{runner.failed} exhausted {args.max_attempts} attempts", flush=True)
+          f"skipped {runner.rejected} reset-rejected candidates; {runner.failed} trials unfilled "
+          f"after {args.max_attempts} attempts or the candidate budget", flush=True)
     if runner.failed:
         raise SystemExit(1)
 
 
 def _summarize(dirs):
-    records = []
-    for folder in dirs:
-        path = Path(folder) / "SUITE.json"
-        if not path.is_file():
-            raise SystemExit(f"{folder} is not a suite run directory")
-        records.append(json.loads(path.read_text()))
-    keys = ("protocol", "track", "set", "manifest_sha256", "evaluator")
-    if any({k: r.get(k) for k in keys} != {k: records[0].get(k) for k in keys} for r in records):
-        raise SystemExit("Run directories differ in protocol, track, manifest or evaluator commit")
-    track = records[0]["track"]
-    rows = [json.loads(line) for line in (Path(dirs[0]) / "MANIFEST.jsonl").read_text().splitlines() if line.strip()]
-    if lb.manifest_sha256(rows) != records[0]["manifest_sha256"]:
-        raise SystemExit("MANIFEST.jsonl does not match SUITE.json")
-    results = []
-    for planned in rows:
-        owners = [folder for folder in dirs if lb.attempt_dirs(folder, planned["task"], planned["trial"])]
-        if len(owners) > 1:
-            raise SystemExit(f"Trial {planned['task']}/{planned['trial']} was run in several directories")
-        results.append(lb.collect_row(owners[0] if owners else dirs[0], planned))
-    summary = lb.build_summary(results, track, records[0]["evaluator"], records[0]["set"],
-                               records[0]["manifest_sha256"])
+    records = [run_record(folder) for folder in dirs]
+    tracks = {record["track"] for record in records}
+    if len(tracks) != 1:
+        raise SystemExit("Run directories belong to different tracks")
+    track = tracks.pop()
+    evaluators = []
+    for record in records:
+        for evaluator in record["evaluators"]:
+            if evaluator["git_commit"] not in [e["git_commit"] for e in evaluators]:
+                evaluators.append(evaluator)
+    plans = lb.manifest(track)
+    defaults = _defaults(dirs)
+    try:
+        results = [row for plan in plans for row in lb.collect_task(list(dirs), plan, defaults)]
+    except ValueError as exc:
+        raise SystemExit(str(exc))
+    summary = lb.build_summary(results, track, evaluators, lb.manifest_sha256(plans))
     return results, summary
 
 
 def _print_summary(summary):
     counts = summary["counts"]
-    print(f"{summary['protocol']} {summary['track']} ({summary['set']}): {counts['scored']}/{counts['planned']} "
-          f"scored, {counts['invalid']} invalid, {counts['missing']} missing")
+    print(f"{summary['protocol']} {summary['track']}: {counts['scored']}/{counts['planned']} scored, "
+          f"{counts['invalid']} invalid, {counts['missing']} missing; "
+          f"{counts['reset_rejected']} reset-rejected candidates skipped")
     for suite, block in summary["suites"].items():
         print(f"  {lb.SUITE_LABELS[suite]}: {block['percent']:.2f}% (95% CI {block['ci95_percent'][0]:.2f}–"
               f"{block['ci95_percent'][1]:.2f}), {block['successes']}/{block['planned']}")
@@ -297,12 +370,12 @@ def cmd_check(args):
 
 
 def cmd_manifest(args):
-    key = Path(args.hidden_key).read_bytes().strip() if args.hidden_key else None
-    rows = lb.manifest(args.track, hidden_key=key, trials=args.trials)
+    """Print the candidate stream of a track: (task, suite, candidate, seed) in evaluation order."""
+    rows = lb.candidates(args.track)
     text = "".join(lb._canonical(row) + "\n" for row in rows)
     if args.output:
         Path(args.output).write_text(text)
-        print(f"{len(rows)} trials, sha256 {lb.manifest_sha256(rows)}")
+        print(f"{len(rows)} candidates for {sum(p['trials'] for p in lb.manifest(args.track))} planned trials")
     else:
         sys.stdout.write(text)
 
@@ -312,20 +385,6 @@ def cmd_export_source(args):
     print(json.dumps(report, indent=2))
     print(f"Unpack with: tar -xzf {Path(args.output).name}  (creates {report['directory']}/); "
           "run the suite from that directory; git is not needed there", file=sys.stderr)
-
-
-def cmd_verify(args):
-    public = json.loads((Path(args.submission) / "summary.json").read_text())
-    results, hidden = _summarize(args.hidden_runs)
-    if hidden["set"] != "hidden" or hidden["track"] != public["track"]:
-        raise SystemExit("Hidden runs must use a hidden manifest of the submission's track")
-    if hidden["counts"]["scored"] != hidden["counts"]["planned"]:
-        raise SystemExit(f"Hidden rerun is incomplete ({hidden['counts']})")
-    decision = lb.consistency(public, hidden)
-    decision.update(submission=Path(args.submission).name, hidden_trials=hidden["counts"]["planned"],
-                    hidden_successes=hidden["counts"]["successes"], hidden_summary_sha256=lb.sha256_text(
-                        lb._canonical(hidden)))
-    print(json.dumps(decision, indent=2))
 
 
 def main(argv=None):
@@ -340,13 +399,16 @@ def main(argv=None):
     run = sub.add_parser("run", help="Run every planned trial of a track (resumable)")
     run.add_argument("--track", choices=sorted(lb.TRACKS), required=True)
     run.add_argument("--output", required=True, help="Run directory; rerun the same command to resume")
-    run.add_argument("--manifest", help="Trial list file (hidden verification); default: public trials")
+    run.add_argument("--previous", nargs="+", metavar="RUN",
+                     help="Earlier run directories of this track (other shards, a run started with an older "
+                          "commit); their decided candidates are not run again")
     run.add_argument("--tasks", help="Comma-separated subset for debugging; a submission needs all tasks")
-    run.add_argument("--shard", help="i/n: run every n-th trial starting at i (several machines, one directory each)")
+    run.add_argument("--shard", help="i/n: run every n-th task starting at i (several machines, one directory each)")
     run.add_argument("--gpus", help="Comma-separated CUDA device indices; default: inherit the environment")
     run.add_argument("--per-gpu", type=int, default=1, help="Concurrent episodes per GPU")
     run.add_argument("--max-attempts", type=int, default=3,
-                     help="Attempts per trial; only infrastructure errors are retried")
+                     help="Attempts per candidate with one evaluator commit; only errors are retried "
+                          "(a reset rejection skips to the next candidate)")
     run.add_argument("--timeout", type=float, default=0, help="Seconds before an attempt is killed (0: none)")
     run.add_argument("--keep-scene-cache", action="store_true",
                      help="Keep each completed episode's converted scene cache (deleted by default)")
@@ -359,18 +421,13 @@ def main(argv=None):
     check.add_argument("submissions", nargs="+")
     check.add_argument("--git-repo", help="HandsOn checkout used to verify the evaluator commit")
     check.add_argument("--git-ref", help="Branch the evaluator commit must be on, e.g. origin/main")
-    show = sub.add_parser("manifest", help="Print the planned trials of a track")
+    show = sub.add_parser("manifest", help="Print the ordered candidate seeds of a track")
     show.add_argument("--track", choices=sorted(lb.TRACKS), required=True)
-    show.add_argument("--hidden-key", help=argparse.SUPPRESS)
-    show.add_argument("--trials", type=int, help="Trials per task (default: the track's plan)")
     show.add_argument("--output")
     export = sub.add_parser("export-source",
                             help="Pack a commit with HANDSON_SOURCE.json for machines without git")
     export.add_argument("--commit", default="HEAD")
     export.add_argument("--output", required=True, help="Archive path, e.g. handson-<commit>.tar.gz")
-    verify = sub.add_parser("verify", help=argparse.SUPPRESS)
-    verify.add_argument("submission")
-    verify.add_argument("hidden_runs", nargs="+")
     args = parser.parse_args(argv)
     if args.command != "run" and passthrough:
         parser.error("evaluator arguments after -- only apply to `run`")
@@ -379,7 +436,7 @@ def main(argv=None):
             parser.error("--per-gpu and --max-attempts must be positive")
         cmd_run(args, _passthrough(passthrough))
     else:
-        dict(summarize=cmd_summarize, check=cmd_check, manifest=cmd_manifest, verify=cmd_verify,
+        dict(summarize=cmd_summarize, check=cmd_check, manifest=cmd_manifest,
              **{"export-source": cmd_export_source})[args.command](args)
 
 

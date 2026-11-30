@@ -305,10 +305,10 @@ snapshot covers 660 cutoff outcomes with 656 original trials independently audit
 **5/160 (3.13%)** on Transfer-16, or **51/660 (7.73%)** overall. Every trial
 uses a 100-call budget. [Results and protocol](docs/gpt62-astra-results.md).
 
-To submit your own results, run the frozen `handson-eval-v1` trials with
+To submit your own results, run the `handson-eval-v1` trials with
 `python -m handson.evaluation.suite` and open a pull request; the
-[submission guide](leaderboard/README.md) covers tracks, rules and hidden-seed
-verification.
+[submission guide](leaderboard/README.md) covers tracks, rules, release
+requirements and review.
 
 Over 40,000 Core-50 episodes across diffusion policies, vision-language-action
 models, and world-action models, the best of eight multi-task checkpoints

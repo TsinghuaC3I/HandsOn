@@ -1,0 +1,5 @@
+{
+  "schema": "handson_leaderboard_annotations_v1",
+  "note": "Maintainer notes on submitted entries, keyed by submission id. A note stars the entry and is shown with the table. \"ranked\": false keeps it listed without a rank; \"removed\": true takes it off the leaderboard. The pull request that adds a note states the reason.",
+  "entries": {}
+}

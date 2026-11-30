@@ -8,7 +8,6 @@ submission:
   team: Example Lab               # shown as the contributor
   organization: Example University
   contact_email: handson-submission@example.org   # public; a team alias is fine
-  request_verification: true      # ask the maintainers to rerun on hidden seeds
 
 model:
   name: ExampleVLA                # display name
@@ -16,11 +15,11 @@ model:
   type: [VLA]                     # any of VLA, WAM, DP, IL, VLM, LLM, Agent, RL, Other
   parameters_billion: 3.0         # optional
 
-links:
+links:                            # all four are required and must stay public while the entry is listed
   report: https://arxiv.org/abs/0000.00000           # paper or technical report
-  code: https://github.com/example/example-vla       # inference code (training code if released)
-  checkpoint: https://huggingface.co/example/example-vla-handson   # evaluated weights; API model page for agents
-  artifacts: https://huggingface.co/datasets/example/handson-runs  # raw run directories (required)
+  code: https://github.com/example/example-vla       # inference and deployment code (training code if released)
+  checkpoint: https://huggingface.co/example/example-vla-handson   # evaluated weights; pinned API model page for agents
+  artifacts: https://huggingface.co/datasets/example/handson-runs  # raw run directories
 
 training:
   handson_data: Core-50 PhysX demonstrations, all 50 tasks         # "none" for zero_shot

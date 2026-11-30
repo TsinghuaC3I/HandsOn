@@ -15,62 +15,102 @@ from handson.evaluation import suite
 REPO = Path(__file__).resolve().parents[2]
 IDENTITY = dict(protocol=lb.PROTOCOL, git_commit="0" * 40, git_dirty=False,
                 protocol_files=dict(lb.PROTOCOL_FILE_SHA256))
+NEWER = dict(IDENTITY, git_commit="1" * 40)
 EXECUTION = dict(transport="openpi_websocket", action_horizon=30, history_frames=1, history_stride=30)
+T01, T24 = "t01_align_blocks_in_midair", "t24_place_ball_in_bowl"
 
 
-def test_public_trials_are_frozen():
+def test_public_candidates_are_frozen():
     rows = lb.catalog()
     assert len(rows) == 66
     assert sum(split == "core" for _, split in rows) == 50
     assert lb.public_universe_sha256() == lb.PUBLIC_UNIVERSE_SHA256
-    assert {track: len(lb.manifest(track)) for track in lb.TRACKS} == dict(
+    plans = {track: lb.manifest(track) for track in lb.TRACKS}
+    assert {track: sum(p["trials"] for p in rows) for track, rows in plans.items()} == dict(
         multi_task=5800, single_task=5000, zero_shot=660)
-    assert lb.public_seed("t01_align_blocks_in_midair", 0) == 229608639
-    # Track lists are prefixes of one public list per task.
-    small = {(r["task"], r["trial"]): r["seed"] for r in lb.manifest("zero_shot")}
-    large = {(r["task"], r["trial"]): r["seed"] for r in lb.manifest("multi_task")}
-    assert all(large[key] == seed for key, seed in small.items())
-    assert all(0 <= seed <= lb.SEED_MASK for seed in large.values())
+    assert all(p["max_candidates"] == 2 * p["trials"] for rows in plans.values() for p in rows)
+    assert lb.public_seed(T01, 0) == 229608639
+    # Every track draws from one candidate list per task; seeds never repeat within a task.
+    stream = {}
+    for row in lb.candidates("multi_task"):
+        stream.setdefault(row["task"], []).append(row["seed"])
+    assert all(len(set(seeds)) == len(seeds) for seeds in stream.values())
+    small = {(r["task"], r["candidate"]): r["seed"] for r in lb.candidates("zero_shot")}
+    assert all(stream[task][i] == seed for (task, i), seed in small.items())
+    assert all(0 <= seed <= lb.SEED_MASK for seeds in stream.values() for seed in seeds)
 
 
 def test_protocol_files_match_the_frozen_hashes():
     assert lb.protocol_file_hashes() == lb.PROTOCOL_FILE_SHA256
 
 
-def test_hidden_seeds_need_the_key_and_avoid_public_seeds():
-    task = "t24_place_ball_in_bowl"
-    first = lb.hidden_seeds(b"key-one", task, 10)
-    assert first == lb.hidden_seeds(b"key-one", task, 10)
-    assert first != lb.hidden_seeds(b"key-two", task, 10)
-    assert not set(first) & {lb.public_seed(task, i) for i in range(lb.MAX_PUBLIC_TRIALS)}
-    rows = lb.manifest("zero_shot", hidden_key=b"key-one")
-    assert {row["set"] for row in rows} == {"hidden"} and len(rows) == 660
+def _attempt_record(attempt, task, candidate, commit=None, code=0):
+    data = dict(task=task, candidate=candidate, seed=lb.public_seed(task, candidate), gpu=None,
+                exit_code=code, wall_seconds=1.0, finished_utc="2026-12-01T00:00:00+00:00")
+    if commit:
+        data["evaluator_commit"] = commit
+    (attempt / "ATTEMPT.json").write_text(json.dumps(data))
 
 
-def _episode(folder, planned, success, *, formal=True):
+def _episode(attempt, task, candidate, success, *, formal=True, commit=None):
+    folder = attempt / "episode"
     folder.mkdir(parents=True)
-    result = dict(task=planned["task"], seed=planned["seed"], steps=300, success=success,
+    result = dict(task=task, seed=lb.public_seed(task, candidate), steps=300, success=success,
                   stop_reason="native_terminated" if success else "native_horizon",
                   complete_evaluation_episode=True, counts_as_formal_trial=formal, physics_backend="physx",
                   paper_physics_protocol=True, protocol="handson_native_eef52", diagnostic_only=False,
                   paper_variant=None)
+    (folder / "RECORDING_ORIGIN.json").write_text("{}")
     (folder / "RESULT.json").write_text(json.dumps(result))
     (folder / "JOB.json").write_text(json.dumps(dict(policy_probe=EXECUTION, benchmark=dict(render_stride=30))))
     (folder / "PROMPT.json").write_text(json.dumps(dict(goal_id="g0", prompt_variant="canonical")))
+    _attempt_record(attempt, task, candidate, commit)
 
 
-def _run(tmp_path, track="zero_shot", outcome=lambda row: row["trial"] % 3 == 0):
-    run = tmp_path / "run"
-    rows = lb.manifest(track)
-    run.mkdir()
+def _rejected(attempt, task, candidate, phase="stability_timeout", commit=None):
+    folder = attempt / "episode"
+    folder.mkdir(parents=True)
+    (folder / "ERROR.json").write_text(json.dumps(dict(
+        error="RecordingOriginStabilityError('Recording origin did not settle')", counts_as_model_failure=False,
+        diagnostics=dict(failure_phase=phase))))
+    _attempt_record(attempt, task, candidate, commit, code=1)
+
+
+def _error(attempt, task, candidate, message="RuntimeError('Native high-level command readback changed')",
+           commit=None, origin=True):
+    folder = attempt / "episode"
+    folder.mkdir(parents=True)
+    if origin:
+        (folder / "RECORDING_ORIGIN.json").write_text("{}")
+    (folder / "ERROR.json").write_text(json.dumps(dict(error=message, counts_as_model_failure=False)))
+    _attempt_record(attempt, task, candidate, commit, code=1)
+
+
+def _suite_record(run, track, evaluators=(IDENTITY,)):
+    plans = lb.manifest(track)
     (run / "SUITE.json").write_text(json.dumps(dict(
-        schema="handson_suite_run_v1", protocol=lb.PROTOCOL, track=track, set="public",
-        manifest_sha256=lb.manifest_sha256(rows), evaluator=IDENTITY, evaluator_args=[])))
-    (run / "MANIFEST.jsonl").write_text("".join(lb._canonical(row) + "\n" for row in rows))
-    for row in rows:
-        folder = lb.trial_dir(run, row["task"], row["trial"])
-        _episode(folder / "attempt_00" / "episode", row, outcome(row))
-    return run, rows
+        schema=suite.RUN_SCHEMA, protocol=lb.PROTOCOL, track=track, manifest_sha256=lb.manifest_sha256(plans),
+        evaluators=list(evaluators), evaluator_args=[])))
+    (run / "MANIFEST.jsonl").write_text("".join(lb._canonical(plan) + "\n" for plan in plans))
+    return plans
+
+
+def _run(tmp_path, track="zero_shot", outcome=lambda task, trial: trial % 3 == 0, rejected=()):
+    """A finished run: candidates in ``rejected`` fail their reset; every task fills its trials."""
+    run = tmp_path / "run"
+    run.mkdir()
+    plans = _suite_record(run, track)
+    for plan in plans:
+        trial, candidate = 0, 0
+        while trial < plan["trials"]:
+            attempt = lb.trial_dir(run, plan["task"], candidate) / "attempt_00"
+            if (plan["task"], candidate) in rejected:
+                _rejected(attempt, plan["task"], candidate)
+            else:
+                _episode(attempt, plan["task"], candidate, outcome(plan["task"], trial))
+                trial += 1
+            candidate += 1
+    return run, plans
 
 
 def _submission(tmp_path, run, track="zero_shot"):
@@ -84,79 +124,126 @@ def _submission(tmp_path, run, track="zero_shot"):
     if track == "zero_shot":
         meta["training"]["handson_data"] = "none"
     (out / "metadata.yaml").write_text(yaml.safe_dump(meta))
-    return out, summary
+    return out, summary, results
 
 
-def test_summary_and_validation_round_trip(tmp_path):
-    run, rows = _run(tmp_path)
-    # One trial needed a retry after an infrastructure error.
-    retried = rows[5]
-    folder = lb.trial_dir(run, retried["task"], retried["trial"])
+def _rows(out):
+    return [json.loads(line) for line in (out / "results.jsonl").read_text().splitlines()]
+
+
+def _write_rows(out, rows):
+    (out / "results.jsonl").write_text(lb.results_text(rows))
+
+
+def test_summary_skips_reset_rejections_and_validates(tmp_path):
+    rejected = {(T01, 1), (T01, 4), (T24, 0)}
+    run, _ = _run(tmp_path, rejected=rejected)
+    # One trial needed a retry after an error.
+    folder = lb.trial_dir(run, T24, 5)
     shutil.move(folder / "attempt_00", folder / "attempt_01")
-    (folder / "attempt_00" / "episode").mkdir(parents=True)
-    (folder / "attempt_00" / "episode" / "ERROR.json").write_text("{}")
-    out, summary = _submission(tmp_path, run)
-    assert summary["counts"] == dict(planned=660, scored=660, invalid=0, missing=0,
-                                     successes=sum(r["trial"] % 3 == 0 for r in rows),
-                                     retried_trials=1, attempts=661)
+    _error(folder / "attempt_00", T24, 5, "RuntimeError('lost policy connection')")
+    out, summary, results = _submission(tmp_path, run)
+    assert summary["counts"] == dict(planned=660, scored=660, invalid=0, missing=0, reset_rejected=3,
+                                     successes=66 * 4, retried_trials=1, attempts=664)
     assert summary["execution"] == dict(EXECUTION, render_stride=30) and summary["consistent_execution"]
-    # Each task scores trials 0, 3, 6, 9 of ten.
+    assert summary["evaluators"] == [IDENTITY]
+    # Each task scores trials 0, 3, 6, 9 of ten; skipped candidates do not enter the rate.
     assert summary["suites"]["core"]["percent"] == 40.0 and summary["overall"]["percent"] == 40.0
-    row = next(json.loads(line) for line in (out / "results.jsonl").read_text().splitlines()
-               if json.loads(line)["trial"] == retried["trial"] and json.loads(line)["task"] == retried["task"])
-    assert row["scored_attempt"] == "attempt_01" and row["attempts"] == 2
+    t01 = [row for row in results if row["task"] == T01]
+    assert [row["candidate"] for row in t01] == list(range(12))
+    assert [row["trial"] for row in t01] == [0, None, 1, 2, None, 3, 4, 5, 6, 7, 8, 9]
+    skipped = t01[1]
+    assert skipped["status"] == lb.SKIPPED and "stability_timeout" in skipped["reason"]
+    assert skipped["seed"] == lb.public_seed(T01, 1) and skipped["evaluator_commit"] == IDENTITY["git_commit"]
+    task = next(row for row in summary["tasks"] if row["task"] == T01)
+    assert task["planned"] == 10 and task["reset_rejected"] == 2
+    retried = next(row for row in results if row["task"] == T24 and row["candidate"] == 5)
+    assert retried["scored_attempt"] == "attempt_01" and retried["attempts"] == 2
     report = lb.validate_submission(out)
-    assert report["errors"] == []
-    assert report["warnings"] == []
+    assert report["errors"] == [] and report["warnings"] == []
 
 
 def test_validator_rejects_tampering(tmp_path):
-    run, _ = _run(tmp_path)
-    out, summary = _submission(tmp_path, run)
-    lines = (out / "results.jsonl").read_text().splitlines()
-    first = json.loads(lines[0])
-    first["success"] = not first["success"]
-    (out / "results.jsonl").write_text("\n".join([lb._canonical(first)] + lines[1:]) + "\n")
-    assert any("does not match" in e for e in lb.validate_submission(out)["errors"])
-    (out / "results.jsonl").write_text("\n".join(lines[1:]) + "\n")
-    errors = lb.validate_submission(out)["errors"]
-    assert any("planned trials have no row" in e for e in errors)
-    (out / "results.jsonl").write_text("\n".join(lines) + "\n")
+    run, _ = _run(tmp_path, rejected={(T01, 2)})
+    out, summary, rows = _submission(tmp_path, run)
+
+    def errors(new_rows=None, new_summary=None):
+        _write_rows(out, rows if new_rows is None else new_rows)
+        (out / "summary.json").write_text(json.dumps(summary if new_summary is None else new_summary))
+        return lb.validate_submission(out)["errors"]
+
+    flipped = [dict(row) for row in rows]
+    flipped[0]["success"] = not flipped[0]["success"]
+    assert any("does not match" in e for e in errors(flipped))
+    # Dropping a skipped candidate leaves a gap in the candidate order.
+    assert any("without gaps" in e for e in errors([row for row in rows if row["status"] != lb.SKIPPED]))
+    # A failed trial cannot be relabelled as a reset rejection.
+    relabelled = [dict(row) for row in rows]
+    victim = next(row for row in relabelled if row["task"] == T24 and row["success"] is False)
+    victim.update(status=lb.SKIPPED, trial=None, success=None)
+    assert any("numbered" in e for e in errors(relabelled))
+    reseeded = [dict(row) for row in rows]
+    reseeded[0]["seed"] += 1
+    assert any("expected" in e for e in errors(reseeded))
+    assert any("no rows" in e for e in errors([row for row in rows if row["task"] != T24]))
+    errors()
     meta = yaml.safe_load((out / "metadata.yaml").read_text())
     meta["interface"]["uses_task_identifier"] = True
     meta["training"]["handson_data"] = "Core-50"
+    meta["links"]["checkpoint"] = "pending"
     (out / "metadata.yaml").write_text(yaml.safe_dump(meta))
-    errors = lb.validate_submission(out)["errors"]
-    assert any("task identifier" in e for e in errors) and any("zero_shot" in e for e in errors)
-    dirty = dict(summary, evaluator=dict(IDENTITY, git_dirty=True))
-    (out / "summary.json").write_text(json.dumps(dirty))
-    assert any("local changes" in e for e in lb.validate_submission(out)["errors"])
+    found = lb.validate_submission(out)["errors"]
+    assert any("task identifier" in e for e in found) and any("zero_shot" in e for e in found)
+    assert any("links.checkpoint" in e for e in found)
+    dirty = dict(summary, evaluators=[dict(IDENTITY, git_dirty=True)])
+    assert any("local changes" in e for e in errors(new_summary=dirty))
+    unlisted = dict(summary, evaluators=[NEWER])
+    assert any("not listed" in e for e in errors(new_summary=unlisted))
+
+
+def test_frequent_rejections_are_flagged_for_review(tmp_path):
+    run, _ = _run(tmp_path, rejected={(T01, i) for i in range(3)})
+    out, _, _ = _submission(tmp_path, run)
+    report = lb.validate_submission(out)
+    assert report["errors"] == []
+    assert len(report["warnings"]) == 1 and T01 in report["warnings"][0]
+
+
+def test_only_pre_origin_reset_errors_are_skipped(tmp_path):
+    attempt = tmp_path / "trials" / T01 / "000" / "attempt_00"
+    _rejected(attempt, T01, 0)
+    assert lb.attempt_state(attempt) == lb.SKIPPED
+    late = tmp_path / "trials" / T01 / "001" / "attempt_00"
+    _error(late, T01, 1, "RecordingOriginStabilityError('late')", origin=True)
+    assert lb.attempt_state(late) == "error"
+    crash = tmp_path / "trials" / T01 / "002" / "attempt_00"
+    _error(crash, T01, 2, "RuntimeError('Isaac Sim did not start')", origin=False)
+    assert lb.attempt_state(crash) == "error"
 
 
 def test_non_formal_and_missing_trials_are_not_scored(tmp_path):
-    run, rows = _run(tmp_path, outcome=lambda row: True)
-    bounded = lb.trial_dir(run, rows[0]["task"], rows[0]["trial"]) / "attempt_00"
+    run, plans = _run(tmp_path, outcome=lambda task, trial: True)
+    bounded = lb.trial_dir(run, T01, 0) / "attempt_00"
     shutil.rmtree(bounded)
-    _episode(bounded / "episode", rows[0], True, formal=False)
-    shutil.rmtree(lb.trial_dir(run, rows[1]["task"], rows[1]["trial"]))
+    _episode(bounded, T01, 0, True, formal=False)
+    shutil.rmtree(lb.trial_dir(run, T01, 1))
     results, summary = suite._summarize([run])
-    assert results[0]["status"] == "invalid" and "formal" in results[0]["reason"]
-    assert results[1]["status"] == "missing"
+    t01 = [row for row in results if row["task"] == T01]
+    assert t01[0]["status"] == "invalid" and "formal" in t01[0]["reason"]
+    assert t01[1]["status"] == "missing"
     assert summary["counts"]["scored"] == 658
     # Unscored trials count as failures in the task's rate.
-    task = next(t for t in summary["tasks"] if t["task"] == rows[0]["task"])
+    task = next(t for t in summary["tasks"] if t["task"] == T01)
     assert task["successes"] == 8 and task["rate"] == 0.8
 
 
-def test_consistency_decision(tmp_path):
-    run, _ = _run(tmp_path)
-    _, public = suite._summarize([run])
-    assert lb.consistency(public, public)["consistent"]
-    shutil.rmtree(tmp_path / "run")
-    worse, _ = _run(tmp_path, outcome=lambda row: False)
-    _, hidden = suite._summarize([worse])
-    decision = lb.consistency(public, hidden)
-    assert not decision["consistent"] and decision["metric"] == "overall"
+def test_exhausted_candidates_leave_missing_trials(tmp_path):
+    run, plans = _run(tmp_path, rejected={(T01, i) for i in range(11)})
+    results, summary = suite._summarize([run])
+    t01 = [row for row in results if row["task"] == T01]
+    # 20 candidates: 11 rejected, 9 trials filled, one trial missing.
+    assert len([row for row in t01 if row["candidate"] is not None]) == 20
+    assert t01[-1]["status"] == "missing" and t01[-1]["candidate"] is None and t01[-1]["trial"] == 9
 
 
 def test_suite_rejects_reserved_evaluator_arguments():
@@ -167,54 +254,140 @@ def test_suite_rejects_reserved_evaluator_arguments():
     assert suite._passthrough(["--host", "10.0.0.2", "--port", "9000"]) == ["--host", "10.0.0.2", "--port", "9000"]
 
 
-FAKE_EVALUATOR = '''
+FAKE_EVALUATOR = """
 import json, sys
 from pathlib import Path
 args = dict(zip(sys.argv[1::2], sys.argv[2::2]))
 out = Path(args["--output"])
+task, seed = args["--task"], int(args["--seed"])
+reject = set(json.loads(args["--reject"]))
 flag = out.parent.parent / "fail-once"
-if args["--task"] == "t01_align_blocks_in_midair" and not flag.exists():
+out.mkdir(parents=True)
+if seed in reject:
+    (out / "ERROR.json").write_text(json.dumps(dict(error="RecordingOriginStabilityError('settling timed out')",
+        diagnostics=dict(failure_phase="stability_timeout"))))
+    sys.exit(1)
+(out / "RECORDING_ORIGIN.json").write_text("{}")
+if task == "t24_place_ball_in_bowl" and not flag.exists():
     flag.write_text("")
-    out.mkdir(parents=True)
     (out / "ERROR.json").write_text("{}")
     sys.exit(1)
-out.mkdir(parents=True)
 (out / "scene-cache").mkdir()
-result = dict(task=args["--task"], seed=int(args["--seed"]), steps=90, success=True, stop_reason="native_terminated",
+result = dict(task=task, seed=seed, steps=90, success=True, stop_reason="native_terminated",
               complete_evaluation_episode=True, counts_as_formal_trial=True, physics_backend="physx",
               paper_physics_protocol=True, protocol="handson_native_eef52", diagnostic_only=False, paper_variant=None)
 (out / "RESULT.json").write_text(json.dumps(result))
 (out / "JOB.json").write_text(json.dumps(dict(policy_probe=dict(transport="openpi_websocket", action_horizon=30,
     history_frames=1, history_stride=30), benchmark=dict(render_stride=30))))
-'''
+"""
 
 
-def test_runner_retries_infrastructure_errors_and_resumes(tmp_path, monkeypatch):
+def _fake_suite(tmp_path, monkeypatch, identity=IDENTITY, reject=()):
     fake = tmp_path / "fake_evaluator.py"
     fake.write_text(FAKE_EVALUATOR)
     monkeypatch.setattr(lb, "identify_source", lambda root=None: dict(
-        git_commit=IDENTITY["git_commit"], git_dirty=False, check="git", mismatched=[]))
-    monkeypatch.setattr(lb, "evaluator_identity", lambda source=None: dict(IDENTITY))
-    monkeypatch.setattr(suite.Runner, "command", lambda self, row, attempt: [
-        sys.executable, str(fake), "--task", row["task"], "--seed", str(row["seed"]),
-        "--output", str(attempt / "episode")])
+        git_commit=identity["git_commit"], git_dirty=False, check="git", mismatched=[]))
+    monkeypatch.setattr(lb, "evaluator_identity", lambda source=None: dict(identity))
+    seeds = json.dumps(sorted(reject))
+    monkeypatch.setattr(suite.Runner, "command", lambda self, plan, candidate, attempt: [
+        sys.executable, str(fake), "--task", plan["task"], "--seed", str(lb.public_seed(plan["task"], candidate)),
+        "--output", str(attempt / "episode"), "--reject", seeds])
+
+
+def _attempts(run):
+    return [p for p in (run / "trials").rglob("attempt_[0-9][0-9]") if p.is_dir()]
+
+
+def test_runner_skips_reset_rejections_and_resumes(tmp_path, monkeypatch):
+    reject = {lb.public_seed(T01, 1), lb.public_seed(T01, 10)}
+    _fake_suite(tmp_path, monkeypatch, reject=reject)
     output = tmp_path / "run"
-    argv = ["run", "--track", "zero_shot", "--output", str(output), "--tasks",
-            "t01_align_blocks_in_midair,t24_place_ball_in_bowl", "--gpus", "0,1", "--per-gpu", "2"]
+    argv = ["run", "--track", "zero_shot", "--output", str(output), "--tasks", f"{T01},{T24}",
+            "--gpus", "0,1", "--per-gpu", "2"]
     suite.main(argv)
-    # Every t01 trial fails once, then succeeds on its second attempt.
-    entries = sorted(p.name for p in lb.trial_dir(output, "t01_align_blocks_in_midair", 0).iterdir())
+    # t01: candidates 1 and 10 are skipped, so candidates 0..11 fill ten trials.
+    assert sorted(int(p.name) for p in (output / "trials" / T01).iterdir()) == list(range(12))
+    plan = next(plan for plan in lb.manifest("zero_shot") if plan["task"] == T01)
+    assert lb.assign(output, plan)[:2] == ([0, 2, 3, 4, 5, 6, 7, 8, 9, 11], [1, 10])
+    # t24: every candidate fails once with an error, then completes on its second attempt.
+    entries = sorted(p.name for p in lb.trial_dir(output, T24, 0).iterdir())
     assert entries == ["attempt_00", "attempt_01", "fail-once"]
-    dirs = [p for p in (output / "trials").rglob("attempt_[0-9][0-9]") if p.is_dir()]
-    complete = [p for p in dirs if lb.attempt_complete(p)]
-    assert len(dirs) == 30 and len(complete) == 20
+    complete = [p for p in _attempts(output) if lb.attempt_complete(p)]
+    assert len(_attempts(output)) == 12 + 20 and len(complete) == 20
     assert not any((p / "episode" / "scene-cache").exists() for p in complete)
-    assert json.loads((dirs[0] / "ATTEMPT.json").read_text())["gpu"] in ("0", "1")
-    # Resuming runs nothing new; a different evaluator configuration is refused.
+    record = json.loads((lb.trial_dir(output, T01, 1) / "attempt_00" / "ATTEMPT.json").read_text())
+    assert record["evaluator_commit"] == IDENTITY["git_commit"] and record["gpu"] in ("0", "1")
+    # Resuming runs nothing new; different evaluator arguments are refused.
     suite.main(argv)
-    assert len([p for p in (output / "trials").rglob("attempt_[0-9][0-9]") if p.is_dir()]) == 30
+    assert len(_attempts(output)) == 32
     with pytest.raises(SystemExit):
         suite.main(argv + ["--", "--port", "9001"])
+    # Another directory that reads this one has nothing left to run for these tasks.
+    other = tmp_path / "other"
+    suite.main(["run", "--track", "zero_shot", "--output", str(other), "--previous", str(output),
+                "--tasks", f"{T01},{T24}"])
+    assert not (other / "trials").exists()
+
+
+def test_a_run_started_with_fixed_trials_resumes_with_a_new_commit(tmp_path, monkeypatch):
+    """A directory written before candidate skipping: trial i is candidate i."""
+    output = tmp_path / "run"
+    output.mkdir()
+    plans = lb.manifest("zero_shot")
+    (output / "SUITE.json").write_text(json.dumps(dict(
+        schema="handson_suite_run_v1", protocol=lb.PROTOCOL, track="zero_shot", set="public",
+        manifest_sha256="0" * 64, evaluator=IDENTITY, evaluator_args=[])))
+    (output / "MANIFEST.jsonl").write_text("{}\n")
+    # Old commit: candidate 0 completed, candidate 1 reset-rejected, candidate 2 failed three times.
+    _episode(lb.trial_dir(output, T01, 0) / "attempt_00", T01, 0, False)
+    _rejected(lb.trial_dir(output, T01, 1) / "attempt_00", T01, 1)
+    for i in range(3):
+        _error(lb.trial_dir(output, T01, 2) / f"attempt_{i:02d}", T01, 2)
+    _fake_suite(tmp_path, monkeypatch, identity=NEWER)
+    suite.main(["run", "--track", "zero_shot", "--output", str(output), "--tasks", T01])
+    record = json.loads((output / "SUITE.json").read_text())
+    assert record["schema"] == suite.RUN_SCHEMA and [e["git_commit"] for e in record["evaluators"]] == [
+        IDENTITY["git_commit"], NEWER["git_commit"]]
+    assert (output / "MANIFEST.trials-v1.jsonl").is_file() and "set" not in record
+    # Candidate 0 keeps its old outcome; candidate 2 is rerun with the new commit; 3..10 fill the task.
+    assert len(lb.attempt_dirs(output, T01, 0)) == 1 and len(lb.attempt_dirs(output, T01, 2)) == 4
+    plan = next(plan for plan in plans if plan["task"] == T01)
+    rows = lb.collect_task(output, plan, suite._defaults([output]))
+    assert [row["candidate"] for row in rows] == list(range(11))
+    assert rows[0]["evaluator_commit"] == IDENTITY["git_commit"] and rows[0]["success"] is False
+    assert rows[1]["status"] == lb.SKIPPED and rows[2]["evaluator_commit"] == NEWER["git_commit"]
+
+
+def test_first_command_check_accepts_only_the_native_lift_guard():
+    np = pytest.importorskip("numpy")
+    from handson.evaluation import rollout
+
+    class Env:
+        _b320_carton_prelock_lift_clamp_count = {"left": 0, "right": 0}
+        _left_tcp_pose = np.array([0.1, 0.2, 0.9975, 1, 0, 0, 0])
+        _right_tcp_pose = np.array([0.1, -0.2, 0.9975, 1, 0, 0, 0])
+
+    env = Env()
+    before = rollout.lift_guard_snapshot(env)
+    env._b320_carton_prelock_lift_clamp_count = {"left": 1, "right": 0}
+    guarded = rollout.lift_guarded_sides(env, before)
+    assert guarded == {"left": 0.9975}
+    requested = np.array([0.1, 0.2, 0.998631835, 1, 0, 0, 0] + [0.0] * 20)
+
+    def received(applied, rotation=0.0, hand=0.0):
+        return dict(position_max_abs=max(abs(a - r) for a, r in zip(applied, requested[:3])),
+                    rotation_geodesic_rad=rotation, hand_max_abs=hand,
+                    high_level_command=list(applied) + [1, 0, 0, 0] + [0.0] * 20)
+
+    held = received([0.1, 0.2, 0.9975])
+    assert rollout.first_command_delivered(held, requested, guarded["left"])
+    assert not rollout.first_command_delivered(held, requested, None)
+    assert not rollout.first_command_delivered(received([0.1001, 0.2, 0.9975]), requested, guarded["left"])
+    assert not rollout.first_command_delivered(received([0.1, 0.2, 0.9960]), requested, guarded["left"])
+    assert not rollout.first_command_delivered(received([0.1, 0.2, 0.9975], hand=1e-3), requested, 0.9975)
+    exact = received(list(requested[:3]))
+    assert rollout.first_command_delivered(exact, requested, None)
+    assert rollout.lift_guard_snapshot(object()) is None
 
 
 def _tree(root, files):

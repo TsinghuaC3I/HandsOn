@@ -29,14 +29,17 @@ Sources: [paper](https://arxiv.org/abs/2610.26765), [GPT-6 trial results](result
 
 ## Submit results
 
-The leaderboard accepts submissions from other teams. Run the frozen
+The leaderboard accepts submissions from other teams. Run the
 `handson-eval-v1` protocol with `python -m handson.evaluation.suite`, then open
 a pull request that adds `leaderboard/submissions/<id>/`. CI checks every
-planned trial, the recomputed scores and the evaluator commit.
+planned trial, the skipped candidates, the recomputed scores and the evaluator
+commits.
 
 Entries are labelled by who produced the scores:
 - **HandsOn team**: evaluated by the maintainers.
-- **Verified**: reproduced by the maintainers on hidden seeds.
-- **Self-reported**: checked by CI only. These are listed but not ranked.
+- **Self-reported**: run by the authors with the released evaluator, checked by
+  CI and reviewed by the maintainers. Listed systems release code, weights and
+  a technical report. They are ranked with the other entries; a starred entry
+  carries a maintainer note.
 
 See the [submission guide](../leaderboard/README.md) for tracks, rules and commands.

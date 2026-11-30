@@ -1,11 +1,17 @@
 """HandsOn leaderboard protocol ``handson-eval-v1``.
 
-Public trial lists, hidden verification seeds, scoring and submission checks.
+Public candidate seeds, reset-rejection skipping, scoring and submission checks.
 This module uses only the standard library, PyYAML and the lightweight task
 registry, so submissions can be checked in CI without Isaac Sim.
+
+Each task has one public, ordered stream of candidate seeds. A run evaluates
+candidates in order and skips a candidate only when the native reset rejects
+it before the policy acts (``RecordingOriginStabilityError``), until the task
+has its planned number of trials. Different GPUs or drivers may reject
+different candidates, so the accepted seeds can differ slightly between runs;
+every skipped candidate is recorded with its evidence.
 """
 import hashlib
-import hmac
 import json
 import math
 import os
@@ -15,7 +21,12 @@ from pathlib import Path
 
 PROTOCOL = "handson-eval-v1"
 SEED_MASK = 0x7FFFFFFF
-MAX_PUBLIC_TRIALS = 100
+# PUBLIC_UNIVERSE_SHA256 covers the first 100 candidates of every task.
+UNIVERSE_CANDIDATES = 100
+# A task may examine up to this multiple of its planned trials before the run stops.
+CANDIDATE_FACTOR = 2
+# repr() prefix of the native error raised when a reset cannot reach its controlled origin.
+RESET_REJECTION = "RecordingOriginStabilityError("
 SUITE_SIZES = {"core": 50, "transfer": 16}
 SUITE_LABELS = {"core": "Core-50", "transfer": "Transfer-16"}
 TRACKS = {
@@ -31,8 +42,7 @@ TRACKS = {
 }
 TRANSPORTS = ("openpi_websocket", "http_physical_eef52")
 MODEL_TYPES = ("VLA", "WAM", "DP", "IL", "VLM", "LLM", "Agent", "RL", "Other")
-# Digest of every public (task, trial, seed) triple, 66 tasks x 100 trials.
-# Track lists are prefixes of this universe.
+# Digest of the first 100 public (task, candidate, seed) triples of all 66 tasks.
 PUBLIC_UNIVERSE_SHA256 = "b374ad0c2d0bfae1d93f8ecf8034c948f3c5a97fa4edda3aa15c96a91f9e464d"
 # Files whose contents define seeds, settings, language, budgets and cameras.
 # Changing any of them requires a new protocol version.
@@ -48,9 +58,12 @@ PROTOCOL_FILE_SHA256 = {
 }
 PACKAGE = Path(__file__).resolve().parents[1]
 SUBMISSION_ID = re.compile(r"^[0-9]{8}_[a-z0-9][a-z0-9-]*_[a-z0-9][a-z0-9.-]*$")
-ROW_FIELDS = ("task", "suite", "trial", "seed", "status", "success", "reason", "attempts",
+ROW_FIELDS = ("task", "suite", "trial", "candidate", "seed", "status", "success", "reason", "attempts",
               "scored_attempt", "stop_reason", "steps", "goal_id", "prompt_variant", "setting_id",
-              "execution", "result_sha256")
+              "execution", "evaluator_commit", "result_sha256")
+# results.jsonl row statuses. Only planned trials (scored, invalid, missing) enter the score.
+TRIAL_STATUSES = ("scored", "invalid", "missing")
+SKIPPED = "reset_rejected"
 
 
 def _canonical(value):
@@ -76,58 +89,39 @@ def _seed(digest):
     return int.from_bytes(digest[:4], "big") & SEED_MASK
 
 
-def public_seed(task, trial):
-    payload = _canonical([PROTOCOL, "public", task, int(trial)]).encode()
+def public_seed(task, candidate):
+    """Seed of the task's candidate ``candidate`` (0, 1, 2, ...); unchanged since the first v1 release."""
+    payload = _canonical([PROTOCOL, "public", task, int(candidate)]).encode()
     return _seed(hashlib.sha256(payload).digest())
-
-
-def hidden_seeds(key, task, count):
-    """Seeds known only to holders of ``key``; never equal to a public seed."""
-    if not key:
-        raise ValueError("Hidden seeds require a non-empty key")
-    public = {public_seed(task, i) for i in range(MAX_PUBLIC_TRIALS)}
-    seeds, counter = [], 0
-    while len(seeds) < count:
-        payload = _canonical([PROTOCOL, "hidden", task, counter]).encode()
-        seed = _seed(hmac.new(key, payload, hashlib.sha256).digest())
-        counter += 1
-        if seed not in public and seed not in seeds:
-            seeds.append(seed)
-    return seeds
 
 
 def public_universe_sha256():
     lines = [_canonical(dict(task=task, trial=i, seed=public_seed(task, i)))
-             for task, _ in catalog() for i in range(MAX_PUBLIC_TRIALS)]
+             for task, _ in catalog() for i in range(UNIVERSE_CANDIDATES)]
     return sha256_text("\n".join(lines))
 
 
 def verify_public_universe():
     actual = public_universe_sha256()
     if actual != PUBLIC_UNIVERSE_SHA256:
-        raise ValueError(f"Public {PROTOCOL} trials changed ({actual}); task names or seeding differ")
+        raise ValueError(f"Public {PROTOCOL} candidates changed ({actual}); task names or seeding differ")
 
 
-def manifest(track, *, hidden_key=None, trials=None):
-    """Planned trials for a track: public prefixes, or hidden seeds with a key."""
+def manifest(track):
+    """Per-task plan of a track: planned trials and the candidate budget."""
     if track not in TRACKS:
         raise ValueError(f"Unknown track {track!r}; choose one of {sorted(TRACKS)}")
     verify_public_universe()
     plan = TRACKS[track]["trials"]
-    rows = []
-    for task, suite in catalog():
-        if suite not in plan:
-            continue
-        count = int(trials or plan[suite])
-        if hidden_key is None:
-            if count > MAX_PUBLIC_TRIALS:
-                raise ValueError(f"At most {MAX_PUBLIC_TRIALS} public trials per task")
-            seeds = [public_seed(task, i) for i in range(count)]
-        else:
-            seeds = hidden_seeds(hidden_key, task, count)
-        rows.extend(dict(protocol=PROTOCOL, track=track, set="public" if hidden_key is None else "hidden",
-                         task=task, suite=suite, trial=i, seed=seed) for i, seed in enumerate(seeds))
-    return rows
+    return [dict(protocol=PROTOCOL, track=track, task=task, suite=suite, trials=plan[suite],
+                 max_candidates=CANDIDATE_FACTOR * plan[suite])
+            for task, suite in catalog() if suite in plan]
+
+
+def candidates(track):
+    """Every candidate a track may examine, in order: (task, suite, candidate, seed) rows."""
+    return [dict(task=row["task"], suite=row["suite"], candidate=i, seed=public_seed(row["task"], i))
+            for row in manifest(track) for i in range(row["max_candidates"])]
 
 
 def manifest_sha256(rows):
@@ -251,13 +245,28 @@ def export_source(output, commit="HEAD", root=None):
 
 
 # ---------------------------------------------------------------- run results
-def trial_dir(run, task, trial):
-    return Path(run) / "trials" / task / f"{int(trial):03d}"
+def trial_dir(run, task, candidate):
+    """Directory of one candidate; candidate ``i`` uses the seed ``public_seed(task, i)``."""
+    return Path(run) / "trials" / task / f"{int(candidate):03d}"
 
 
-def attempt_dirs(run, task, trial):
-    folder = trial_dir(run, task, trial)
-    return sorted(p for p in folder.glob("attempt_[0-9][0-9]") if p.is_dir()) if folder.is_dir() else []
+def _runs(run):
+    return [Path(r) for r in run] if isinstance(run, (list, tuple)) else [Path(run)]
+
+
+def run_root(attempt):
+    """Run directory that holds ``<run>/trials/<task>/<candidate>/attempt_NN``."""
+    return Path(attempt).parents[3]
+
+
+def attempt_dirs(run, task, candidate):
+    """Attempts of one candidate in one run directory or across several (shards, resumed runs)."""
+    found = []
+    for root in _runs(run):
+        folder = trial_dir(root, task, candidate)
+        if folder.is_dir():
+            found.extend(sorted(p for p in folder.glob("attempt_[0-9][0-9]") if p.is_dir()))
+    return found
 
 
 def attempt_complete(path):
@@ -270,6 +279,49 @@ def _load(path):
     return json.loads(path.read_text()) if path.is_file() else {}
 
 
+def attempt_state(path):
+    """``complete``, ``reset_rejected`` or ``error`` for a finished attempt.
+
+    A reset rejection is the native ``RecordingOriginStabilityError`` raised before
+    the episode origin is recorded, so the policy never received an observation.
+    Every other unfinished attempt is an error and may be retried.
+    """
+    if attempt_complete(path):
+        return "complete"
+    episode = path / "episode"
+    error = _load(episode / "ERROR.json")
+    if str(error.get("error", "")).startswith(RESET_REJECTION) and not (episode / "RECORDING_ORIGIN.json").exists():
+        return SKIPPED
+    return "error"
+
+
+def candidate_state(run, task, candidate):
+    """``(accepted | rejected | open, deciding attempt)``: the first completed or reset-rejected attempt decides."""
+    decisive = [(state, attempt) for attempt in attempt_dirs(run, task, candidate)
+                if (state := attempt_state(attempt)) in ("complete", SKIPPED)]
+    if not decisive:
+        return "open", None
+    if len({run_root(attempt) for _, attempt in decisive}) > 1:
+        raise ValueError(f"{task} candidate {candidate} was decided in several run directories")
+    state, attempt = decisive[0]
+    return ("accepted" if state == "complete" else "rejected"), attempt
+
+
+def assign(run, plan):
+    """Walk one task's candidates in order, skipping reset rejections, until its trials are filled.
+
+    Returns ``(trials, rejected, next_candidate)``: the candidate index of each planned
+    trial in order, the skipped candidates, and the first candidate not examined.
+    Open candidates (not yet run, or only errors so far) hold their trial slot.
+    """
+    trials, rejected, candidate = [], [], 0
+    while len(trials) < plan["trials"] and candidate < plan["max_candidates"]:
+        state, _ = candidate_state(run, plan["task"], candidate)
+        (rejected if state == "rejected" else trials).append(candidate)
+        candidate += 1
+    return trials, rejected, candidate
+
+
 def _execution(job):
     probe = job.get("policy_probe", {})
     return dict(transport=probe.get("transport"), action_horizon=probe.get("action_horizon"),
@@ -277,13 +329,28 @@ def _execution(job):
                 render_stride=job.get("benchmark", {}).get("render_stride"))
 
 
-def collect_row(run, planned):
-    """One results.jsonl row: the first completed attempt is the scored one."""
-    task, trial, seed = planned["task"], planned["trial"], planned["seed"]
-    row = dict(task=task, suite=planned["suite"], trial=trial, seed=seed, status="missing", success=None,
-               reason="no completed attempt", attempts=0, scored_attempt=None, stop_reason=None, steps=None,
-               goal_id=None, prompt_variant=None, setting_id=None, execution=None, result_sha256=None)
-    attempts = attempt_dirs(run, task, trial)
+def _attempt_commit(attempt, defaults):
+    """Evaluator commit of an attempt. Attempts written before the runner recorded it
+    belong to the first evaluator of their run directory (``defaults``: run path -> commit)."""
+    recorded = _load(attempt / "ATTEMPT.json").get("evaluator_commit")
+    if recorded or not isinstance(defaults, dict):
+        return recorded or defaults
+    return defaults.get(str(run_root(attempt)))
+
+
+def _blank(plan, trial, candidate):
+    return dict(task=plan["task"], suite=plan["suite"], trial=trial, candidate=candidate,
+                seed=None if candidate is None else public_seed(plan["task"], candidate),
+                status="missing", success=None, reason="no completed attempt", attempts=0, scored_attempt=None,
+                stop_reason=None, steps=None, goal_id=None, prompt_variant=None, setting_id=None, execution=None,
+                evaluator_commit=None, result_sha256=None)
+
+
+def collect_row(run, plan, trial, candidate, defaults=None):
+    """One planned trial: the first completed attempt of its candidate is the scored one."""
+    row = _blank(plan, trial, candidate)
+    task, seed = plan["task"], row["seed"]
+    attempts = attempt_dirs(run, task, candidate)
     row["attempts"] = len(attempts)
     done = next((p for p in attempts if attempt_complete(p)), None)
     if done is None:
@@ -294,7 +361,7 @@ def collect_row(run, planned):
     prompt, setting = _load(episode / "PROMPT.json"), _load(episode / "SETTING_SELECTION.json")
     checks = [
         (result.get("task") == task, "result task differs from the planned trial"),
-        (result.get("seed") == seed, "result seed differs from the planned trial"),
+        (result.get("seed") == seed, "result seed differs from the candidate seed"),
         (result.get("protocol") == "handson_native_eef52", "not a native EEF52 evaluation"),
         (result.get("physics_backend") == "physx", "not the PhysX backend"),
         (result.get("paper_physics_protocol") is True, "paper physics protocol disabled"),
@@ -308,12 +375,40 @@ def collect_row(run, planned):
     row.update(scored_attempt=done.name, stop_reason=result.get("stop_reason"), steps=result.get("steps"),
                goal_id=prompt.get("goal_id"), prompt_variant=prompt.get("prompt_variant"),
                setting_id=setting.get("setting_id"), execution=_execution(job),
+               evaluator_commit=_attempt_commit(done, defaults),
                result_sha256=hashlib.sha256(raw).hexdigest())
     if failed:
         row.update(status="invalid", reason="; ".join(failed))
     else:
         row.update(status="scored", success=result["success"], reason=None)
     return row
+
+
+def rejected_row(run, plan, candidate, attempt, defaults=None):
+    """A skipped candidate: its reset was rejected before the policy acted. It is not scored."""
+    row = _blank(plan, None, candidate)
+    error = _load(attempt / "episode" / "ERROR.json")
+    phase = (error.get("diagnostics") or {}).get("failure_phase")
+    row.update(status=SKIPPED, reason=f"native reset rejected ({phase or 'unspecified phase'})",
+               attempts=len(attempt_dirs(run, plan["task"], candidate)), scored_attempt=attempt.name,
+               evaluator_commit=_attempt_commit(attempt, defaults),
+               result_sha256=hashlib.sha256((attempt / "episode" / "ERROR.json").read_bytes()).hexdigest())
+    return row
+
+
+def collect_task(run, plan, defaults=None):
+    """results.jsonl rows of one task in candidate order; trials the budget could not fill are missing."""
+    trials, rejected, _ = assign(run, plan)
+    rows = []
+    for candidate in sorted(trials + rejected):
+        if candidate in rejected:
+            rows.append(rejected_row(run, plan, candidate, candidate_state(run, plan["task"], candidate)[1],
+                                     defaults))
+        else:
+            rows.append(collect_row(run, plan, trials.index(candidate), candidate, defaults))
+    for trial in range(len(trials), plan["trials"]):
+        rows.append(dict(_blank(plan, trial, None), reason="candidate budget exhausted by reset rejections"))
+    return rows
 
 
 def results_text(rows):
@@ -339,11 +434,15 @@ def _macro(task_rows):
 
 
 def score(rows, track):
-    """Task-macro rates. Missing and invalid trials count as failures."""
+    """Task-macro rates over planned trials. Missing and invalid trials count as failures;
+    reset-rejected candidates are skipped and only counted."""
     tasks = {}
     for row in rows:
         entry = tasks.setdefault(row["task"], dict(task=row["task"], suite=row["suite"], planned=0,
-                                                   scored=0, successes=0))
+                                                   scored=0, successes=0, reset_rejected=0))
+        if row["status"] == SKIPPED:
+            entry["reset_rejected"] += 1
+            continue
         entry["planned"] += 1
         entry["scored"] += row["status"] == "scored"
         entry["successes"] += row["status"] == "scored" and row["success"] is True
@@ -356,47 +455,24 @@ def score(rows, track):
     return dict(suites=suites, overall=overall, tasks=task_rows)
 
 
-def build_summary(rows, track, evaluator, manifest_set="public", manifest_digest=None):
-    statuses = {status: sum(row["status"] == status for row in rows) for status in ("scored", "invalid", "missing")}
-    executions = {_canonical(row["execution"]) for row in rows if row["execution"] is not None}
+def build_summary(rows, track, evaluators, manifest_digest=None):
+    trials = [row for row in rows if row["status"] != SKIPPED]
+    statuses = {status: sum(row["status"] == status for row in trials) for status in TRIAL_STATUSES}
+    executions = {_canonical(row["execution"]) for row in trials if row["execution"] is not None}
     execution = json.loads(executions.pop()) if len(executions) == 1 else None
     summary = dict(
-        schema="handson_submission_summary_v1", protocol=PROTOCOL, track=track, set=manifest_set,
+        schema="handson_submission_summary_v2", protocol=PROTOCOL, track=track,
         manifest_sha256=manifest_digest or manifest_sha256(manifest(track)),
-        results_sha256=sha256_text(results_text(rows)), evaluator=evaluator,
+        results_sha256=sha256_text(results_text(rows)), evaluators=evaluators,
         execution=execution, consistent_execution=len(executions) == 0 and execution is not None,
-        counts=dict(planned=len(rows), **statuses,
-                    successes=sum(row["status"] == "scored" and row["success"] is True for row in rows),
-                    retried_trials=sum(row["attempts"] > 1 for row in rows),
+        counts=dict(planned=len(trials), **statuses,
+                    successes=sum(row["status"] == "scored" and row["success"] is True for row in trials),
+                    reset_rejected=len(rows) - len(trials),
+                    retried_trials=sum(row["attempts"] > 1 for row in trials),
                     attempts=sum(row["attempts"] for row in rows)),
     )
     summary.update(score(rows, track))
     return summary
-
-
-def consistency(public, hidden):
-    """Compare a submitted public score with a hidden-seed rerun of the same system.
-
-    Returns the decision and the z statistic of the macro-rate difference. The
-    rerun is consistent when the difference lies within 1.96 combined standard
-    errors (normal approximation of task-macro means)."""
-    key = "overall" if public.get("overall") else "suites"
-    def stats(summary):
-        if key == "overall":
-            block = summary["overall"]
-            rows = summary["tasks"]
-        else:
-            block = summary["suites"]["core"]
-            rows = [row for row in summary["tasks"] if row["suite"] == "core"]
-        rates = [row["successes"] / row["planned"] for row in rows]
-        var = sum(p * (1 - p) / row["planned"] for p, row in zip(rates, rows)) / len(rows) ** 2
-        return block["rate"], var
-    p, vp = stats(public)
-    h, vh = stats(hidden)
-    se = math.sqrt(vp + vh)
-    z = (p - h) / se if se else (0.0 if p == h else math.inf)
-    return dict(metric="overall" if key == "overall" else "core", public_rate=p, hidden_rate=h,
-                z=round(z, 3), consistent=abs(z) <= 1.96)
 
 
 # ----------------------------------------------------------------- submission
@@ -469,57 +545,90 @@ def validate_submission(path, *, git_repo=None, git_ref=None):
         errors.append(f"metadata.interface.transport must be one of {list(TRANSPORTS)}")
     if track == "zero_shot" and str(_get(metadata, ("training", "handson_data"))).strip().lower() != "none":
         errors.append("zero_shot submissions must not train on HandsOn data (training.handson_data: none)")
-    if not _is_url(_get(metadata, ("links", "artifacts"))):
-        errors.append("links.artifacts must be an http(s) URL to the raw episode directories")
-    for key, purpose in (("report", "a paper or technical report"), ("code", "inference code"),
-                         ("checkpoint", "the evaluated weights or API model version")):
+    for key, purpose in (("artifacts", "the raw run directories"), ("report", "a paper or technical report"),
+                         ("code", "the inference code"),
+                         ("checkpoint", "the evaluated weights, or the pinned API model version")):
         if not _is_url(_get(metadata, ("links", key))):
-            warnings.append(f"links.{key} is not a public URL; {purpose} is required for verification")
-    # Planned trials and per-trial rows.
-    expected = manifest(track)
-    plan = {(row["task"], row["trial"]): row for row in expected}
-    seen = set()
+            errors.append(f"links.{key} must be a public http(s) URL to {purpose}")
+    # Planned trials, skipped candidates and per-row fields.
+    plans = {row["task"]: row for row in manifest(track)}
+    position = {task: index for index, task in enumerate(plans)}
+    by_task = {}
     for index, row in enumerate(rows):
         if not isinstance(row, dict) or set(row) != set(ROW_FIELDS):
             errors.append(f"results.jsonl line {index + 1} must have exactly the fields {list(ROW_FIELDS)}")
             return dict(errors=errors, warnings=warnings)
-        key = (row["task"], row["trial"])
-        if key in seen:
-            errors.append(f"duplicate trial {key}")
-        seen.add(key)
-        planned = plan.get(key)
-        if planned is None:
-            errors.append(f"trial {key} is not in the public {track} manifest")
-        elif row["seed"] != planned["seed"] or row["suite"] != planned["suite"]:
-            errors.append(f"trial {key} has seed {row['seed']}, expected {planned['seed']}")
-    absent = len(set(plan) - seen)
+        plan = plans.get(row["task"])
+        if plan is None:
+            errors.append(f"task {row['task']} is not in the {track} track")
+            continue
+        if row["suite"] != plan["suite"]:
+            errors.append(f"{row['task']} belongs to {plan['suite']}, not {row['suite']}")
+        if row["status"] not in TRIAL_STATUSES + (SKIPPED,):
+            errors.append(f"{row['task']} candidate {row['candidate']} has unknown status {row['status']!r}")
+        by_task.setdefault(row["task"], []).append(row)
+    absent = sorted(set(plans) - set(by_task))
     if absent:
-        errors.append(f"{absent} planned trials have no row")
-    order = [(row["task"], row["trial"]) for row in expected]
-    if [(row["task"], row["trial"]) for row in rows] != [key for key in order if key in seen]:
-        errors.append("rows must follow the manifest order (python -m handson.evaluation.suite summarize)")
-    unscored = [row for row in rows if row["status"] != "scored"]
+        errors.append(f"{len(absent)} planned tasks have no rows, e.g. {absent[0]}")
+    for task, task_rows in by_task.items():
+        plan = plans[task]
+        examined = [row["candidate"] for row in task_rows if row["candidate"] is not None]
+        if examined != list(range(len(examined))):
+            errors.append(f"{task}: candidates must run in order from 0 without gaps (got {examined[:5]}...)")
+        if len(examined) > plan["max_candidates"]:
+            errors.append(f"{task}: {len(examined)} candidates exceed the budget of {plan['max_candidates']}")
+        for row in task_rows:
+            if row["candidate"] is not None and row["seed"] != public_seed(task, row["candidate"]):
+                errors.append(f"{task} candidate {row['candidate']} has seed {row['seed']}, "
+                              f"expected {public_seed(task, row['candidate'])}")
+            if row["status"] == SKIPPED and (row["trial"] is not None or row["success"] is not None
+                                            or row["candidate"] is None):
+                errors.append(f"{task} candidate {row['candidate']}: a skipped candidate has no trial or outcome")
+            if row["status"] != "missing" and not isinstance(row["evaluator_commit"], str):
+                errors.append(f"{task} candidate {row['candidate']} does not record its evaluator commit")
+        trial_numbers = [row["trial"] for row in task_rows if row["status"] != SKIPPED]
+        if trial_numbers != list(range(plan["trials"])):
+            errors.append(f"{task}: planned trials must be numbered 0..{plan['trials'] - 1} in candidate order")
+        skipped = sum(row["status"] == SKIPPED for row in task_rows)
+        if skipped > max(2, math.ceil(0.1 * plan["trials"])):
+            warnings.append(f"{task}: {skipped} of {len(examined)} candidates were reset-rejected; "
+                            "the maintainers re-check unusually frequent rejections")
+    canonical = sorted(rows, key=lambda row: (position.get(row["task"], len(position)), row["candidate"] is None,
+                                              row["candidate"] or 0, row["trial"] or 0))
+    if rows != canonical:
+        errors.append("rows must follow task and candidate order (python -m handson.evaluation.suite summarize)")
+    unscored = [row for row in rows if row["status"] in ("invalid", "missing")]
     if unscored:
         errors.append(f"{len(unscored)} trials are missing or invalid; every planned trial needs a scored outcome")
     if text != results_text(rows):
         errors.append("results.jsonl is not in canonical form; regenerate it with the suite summarize command")
-    # Evaluator identity and recomputed summary.
-    evaluator = summary.get("evaluator") or {}
-    if summary.get("protocol") != PROTOCOL or summary.get("track") != track or summary.get("set") != "public":
-        errors.append("summary.json protocol, track or set does not match metadata.yaml")
-    if evaluator.get("protocol_files") != PROTOCOL_FILE_SHA256:
-        errors.append(f"evaluator protocol files differ from {PROTOCOL}")
-    commit = evaluator.get("git_commit")
-    if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
-        errors.append("evaluator.git_commit is missing; run the suite from a git checkout of HandsOn")
-    elif git_repo is not None:
-        if not _git(git_repo, "cat-file", "-e", f"{commit}^{{commit}}"):
-            errors.append(f"evaluator commit {commit} is not in the HandsOn repository")
-        elif git_ref and not _git(git_repo, "merge-base", "--is-ancestor", commit, git_ref):
-            errors.append(f"evaluator commit {commit} is not on {git_ref}")
-    if evaluator.get("git_dirty") is not False:
-        errors.append("the evaluator checkout had local changes under handson/")
-    recomputed = build_summary(rows, track, evaluator) if rows else None
+    # Evaluator identities and recomputed summary.
+    if summary.get("protocol") != PROTOCOL or summary.get("track") != track:
+        errors.append("summary.json protocol or track does not match metadata.yaml")
+    evaluators = summary.get("evaluators")
+    if not isinstance(evaluators, list) or not evaluators or not all(isinstance(e, dict) for e in evaluators):
+        errors.append("summary.json must list the evaluator identities of the run")
+        evaluators = []
+    commits = set()
+    for evaluator in evaluators:
+        if evaluator.get("protocol_files") != PROTOCOL_FILE_SHA256:
+            errors.append(f"evaluator protocol files differ from {PROTOCOL}")
+        commit = evaluator.get("git_commit")
+        if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
+            errors.append("an evaluator git_commit is missing; run the suite from a git checkout of HandsOn")
+            continue
+        commits.add(commit)
+        if git_repo is not None:
+            if not _git(git_repo, "cat-file", "-e", f"{commit}^{{commit}}"):
+                errors.append(f"evaluator commit {commit} is not in the HandsOn repository")
+            elif git_ref and not _git(git_repo, "merge-base", "--is-ancestor", commit, git_ref):
+                errors.append(f"evaluator commit {commit} is not on {git_ref}")
+        if evaluator.get("git_dirty") is not False:
+            errors.append(f"the evaluator checkout at {commit[:12]} had local changes under handson/")
+    unlisted = {row["evaluator_commit"] for row in rows if isinstance(row["evaluator_commit"], str)} - commits
+    if unlisted:
+        errors.append(f"rows use evaluator commits not listed in summary.json: {sorted(unlisted)[:3]}")
+    recomputed = build_summary(rows, track, evaluators) if rows else None
     if recomputed is not None and recomputed != summary:
         changed = sorted(key for key in set(recomputed) | set(summary) if recomputed.get(key) != summary.get(key))
         errors.append(f"summary.json does not match results.jsonl (fields: {', '.join(changed)})")

@@ -1,4 +1,4 @@
-"""Check every leaderboard submission and the maintainers' verification records.
+"""Check every leaderboard submission and the maintainers' annotations.
 
 Used by the leaderboard CI workflow; runs on CPU without Isaac Sim.
 """
@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-STATUSES = {"verified", "rejected", "pending"}
+NOTE_FIELDS = {"note": str, "date": str, "ranked": bool, "removed": bool}
 
 
 def annotate(level, path, message):
@@ -37,18 +37,21 @@ def main():
         failed |= bool(report["errors"])
         if not report["errors"]:
             print(f"OK {rel}")
-    record = ROOT / "leaderboard" / "verifications.json"
+    record = ROOT / "leaderboard" / "annotations.json"
     data = json.loads(record.read_text())
-    if data.get("schema") != "handson_leaderboard_verifications_v1" or not isinstance(data.get("entries"), dict):
-        annotate("error", record.relative_to(ROOT), "unexpected verification file schema")
+    if data.get("schema") != "handson_leaderboard_annotations_v1" or not isinstance(data.get("entries"), dict):
+        annotate("error", record.relative_to(ROOT), "unexpected annotation file schema")
         failed = True
     names = {path.name for path in submissions}
     for name, entry in data.get("entries", {}).items():
         if name not in names:
             annotate("error", record.relative_to(ROOT), f"{name} has no submission directory")
             failed = True
-        if not isinstance(entry, dict) or entry.get("status") not in STATUSES:
-            annotate("error", record.relative_to(ROOT), f"{name} needs a status in {sorted(STATUSES)}")
+        valid = (isinstance(entry, dict) and isinstance(entry.get("note"), str) and entry["note"].strip()
+                 and all(key in NOTE_FIELDS and isinstance(value, NOTE_FIELDS[key]) for key, value in entry.items()))
+        if not valid:
+            annotate("error", record.relative_to(ROOT),
+                     f"{name} needs a non-empty note; optional date, ranked (bool) and removed (bool)")
             failed = True
     print(f"Checked {len(submissions)} submissions")
     sys.exit(1 if failed else 0)
