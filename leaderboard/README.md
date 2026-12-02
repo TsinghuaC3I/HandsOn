@@ -176,6 +176,13 @@ released links, the raw artifacts and the skipped candidates. Tasks that skip
 unusually many candidates are re-checked by running the same seeds without a
 policy (`python -m handson.evaluation --task <task> --seed <seed> --diagnostic-steps 90`).
 
+We aim to review, merge and publish a complete pull request within 2–3
+business days after CI passes and the linked artifacts are accessible. If a
+review needs longer, for example to recheck reset rejections, we say so on the
+pull request with the expected date. After merging, the maintainers run
+`python tools/build_leaderboard.py` and publish the updated table on the
+[leaderboard page](https://llltttwww.github.io/HandsOn-website/leaderboard.html).
+
 The maintainers may rerun any listed system from its released code and
 weights. They may add a note to an entry in [`annotations.json`](annotations.json),
 which stars it in the table, take it out of the ranking or remove it, and state
