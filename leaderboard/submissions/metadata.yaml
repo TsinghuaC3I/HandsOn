@@ -1,0 +1,26 @@
+protocol: handson-eval-v1
+track: multi_task
+submission:
+  team: GigaAI Team
+  organization: GigaAI
+  contact_email: '18128903665@163.com'
+model:
+  name: GigaWorld-Policy-0.6
+  version: handson-v1
+  type: [WAM]
+links:
+  report: https://open-gigaai.github.io/giga-world-policy/
+  code: https://github.com/open-gigaai/giga-world-policy
+  checkpoint: https://huggingface.co/codecodecode123/posttrain-model
+  artifacts: https://huggingface.co/datasets/codecodecode123/hadnson-bench
+training:
+  handson_data: HandsOn Core-50 demonstrations only for HandsOn finetuning
+  external_data: The published method describes pretraining with egocentric human manipulation videos and real-robot demonstrations.
+  pretrained_init: GigaWorld-Policy pretrained initialization (https://huggingface.co/codecodecode123/pretrain-model).
+  transfer16_data: false
+  evaluation_feedback_used: false
+interface:
+  transport: openpi_websocket
+  action_horizon: 16
+  history_frames: 1
+  uses_task_identifier: false
