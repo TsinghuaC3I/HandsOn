@@ -123,6 +123,7 @@ def _submission(tmp_path, run, track="zero_shot"):
     meta["track"] = track
     if track == "zero_shot":
         meta["training"]["handson_data"] = "none"
+        meta["interface"]["max_model_calls_per_trial"] = 100
     (out / "metadata.yaml").write_text(yaml.safe_dump(meta))
     return out, summary, results
 
@@ -207,6 +208,90 @@ def test_frequent_rejections_are_flagged_for_review(tmp_path):
     report = lb.validate_submission(out)
     assert report["errors"] == []
     assert len(report["warnings"]) == 1 and T01 in report["warnings"][0]
+
+
+def test_submission_layout_is_strict(tmp_path):
+    run, _ = _run(tmp_path)
+    out, _, _ = _submission(tmp_path, run)
+    assert lb.validate_submission(out)["errors"] == []
+    (out / "notes.txt").write_text("extra")
+    assert any("unexpected entries ['notes.txt']" in e for e in lb.validate_submission(out)["errors"])
+    (out / "notes.txt").unlink()
+    misdated = out.rename(tmp_path / "20261341_example-lab_example-model")
+    assert any("real date" in e for e in lb.validate_submission(misdated)["errors"])
+    # Files dropped directly into leaderboard/submissions are reported, not skipped.
+    root = tmp_path / "submissions"
+    root.mkdir()
+    (root / "README.md").write_text("# Submissions\n")
+    shutil.move(misdated, root / "20261201_example-lab_example-model")
+    (root / "metadata.yaml").write_text("protocol: handson-eval-v1\n")
+    folders, layout = lb.submission_folders(root)
+    assert [p.name for p in folders] == ["20261201_example-lab_example-model"]
+    assert len(layout) == 1 and layout[0].startswith("metadata.yaml is not a submission directory")
+
+
+def test_metadata_follows_the_template_exactly(tmp_path):
+    run, _ = _run(tmp_path)
+    out, _, _ = _submission(tmp_path, run)
+    template = yaml.safe_load((out / "metadata.yaml").read_text())
+
+    def errors(change):
+        meta = json.loads(json.dumps(template))
+        change(meta)
+        (out / "metadata.yaml").write_text(yaml.safe_dump(meta))
+        return lb.validate_submission(out)["errors"]
+
+    assert errors(lambda m: None) == []
+    assert any("metadata.links.paper is not a field" in e for e in errors(lambda m: m["links"].update(paper="x")))
+    assert any("metadata.extra is not a field" in e for e in errors(lambda m: m.update(extra=1)))
+    # A boolean is not an integer, and a string is not a boolean.
+    assert any("action_horizon" in e for e in errors(lambda m: m["interface"].update(action_horizon=True)))
+    assert any("transfer16_data" in e for e in errors(lambda m: m["training"].update(transfer16_data="false")))
+    assert any("contact_email" in e for e in errors(lambda m: m["submission"].update(contact_email="team")))
+    assert any("distinct" in e for e in errors(lambda m: m["model"].update(type=["VLA", "VLA"])))
+    assert any("parameters_billion" in e for e in errors(lambda m: m["model"].update(parameters_billion=-1)))
+    assert any("must report interface.max_model_calls_per_trial" in e
+               for e in errors(lambda m: m["interface"].update(max_model_calls_per_trial=None)))
+    # Optional template fields may be left out.
+    assert errors(lambda m: [m.pop("hardware"), m.pop("notes"), m["model"].pop("parameters_billion")]) == []
+
+
+def test_result_rows_have_exact_field_types(tmp_path):
+    run, _ = _run(tmp_path, rejected={(T01, 1)})
+    out, summary, rows = _submission(tmp_path, run)
+
+    def errors(index, **changes):
+        changed = [dict(row) for row in rows]
+        changed[index].update(changes)
+        _write_rows(out, changed)
+        return lb.validate_submission(out)["errors"]
+
+    scored = next(i for i, row in enumerate(rows) if row["status"] == "scored")
+    skipped = next(i for i, row in enumerate(rows) if row["status"] == lb.SKIPPED)
+    assert any("candidate must be" in e for e in errors(scored, candidate="0"))
+    assert any("boolean success" in e for e in errors(scored, success="true"))
+    assert any("40-character" in e for e in errors(scored, evaluator_commit="abc"))
+    assert any("SHA-256" in e for e in errors(scored, result_sha256=None))
+    assert any("execution must have" in e for e in errors(scored, execution=dict(rows[scored]["execution"], extra=1)))
+    assert any("sets execution" in e for e in errors(skipped, execution=rows[scored]["execution"]))
+    assert any("attempt_NN" in e for e in errors(skipped, scored_attempt="attempt_x"))
+    _write_rows(out, rows)
+    assert lb.validate_submission(out)["errors"] == []
+
+
+def test_submission_pull_requests_change_one_directory():
+    sub = "leaderboard/submissions"
+    own = [("A", f"{sub}/20261204_team_model/{name}") for name in lb.SUBMISSION_FILES]
+    assert lb.pull_request_scope_errors(own) == []
+    assert lb.pull_request_scope_errors([("M", "tools/build_leaderboard.py")]) == []
+    assert lb.pull_request_scope_errors([("M", f"{sub}/README.md")]) == []
+    # The files of a submission added directly to leaderboard/submissions/.
+    loose = [("A", f"{sub}/{name}") for name in lb.SUBMISSION_FILES]
+    assert any("directly under" in e for e in lb.pull_request_scope_errors(loose))
+    other = own + [("M", "leaderboard/annotations.json")]
+    assert any("also changes leaderboard/annotations.json" in e for e in lb.pull_request_scope_errors(other))
+    two = own + [("D", f"{sub}/20261101_other_model/summary.json")]
+    assert any("not 2" in e for e in lb.pull_request_scope_errors(two))
 
 
 def test_only_pre_origin_reset_errors_are_skipped(tmp_path):

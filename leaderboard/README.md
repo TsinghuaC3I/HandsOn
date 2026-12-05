@@ -151,23 +151,37 @@ rules, and will state the reason in the pull request.
      20–25 MB per episode at the default render stride (roughly 130 GB for
      `multi_task`).
 6. **Describe the system.** Copy [`templates/metadata.yaml`](templates/metadata.yaml)
-   into the submission directory and fill it in.
+   into the submission directory and fill it in. Keep its keys: fields that
+   are not in the template are rejected. `parameters_billion`, `hardware`,
+   `notes` and, outside `zero_shot`, `max_model_calls_per_trial` may be omitted.
 7. **Check and open a pull request.** Run the check below, then open a pull
-   request that adds only `leaderboard/submissions/<id>/`. CI runs the same
-   check. After review and merging, the maintainers rebuild the published
-   table, and the entry appears in the ranking as **Self-reported**.
+   request that adds only `leaderboard/submissions/<id>/`, holding exactly
+   `metadata.yaml`, `results.jsonl` and `summary.json`. CI runs the same
+   check, and on pull requests it also rejects changes to any other file,
+   including files placed directly in `leaderboard/submissions/`. After review
+   and merging, the maintainers rebuild the published table, and the entry
+   appears in the ranking as **Self-reported**.
 
    ```bash
    python -m handson.evaluation.suite check leaderboard/submissions/<id> --git-repo . --git-ref origin/main
    ```
 
    It confirms all of the following:
+   - the directory is named `YYYYMMDD_<team>_<model>` with a real date and
+     holds only the three files;
    - each task examined its candidates in list order, skipped only reset
      rejections, and every planned trial has a scored outcome;
+   - every row has the fields and types the suite writes (40-character
+     commits, SHA-256 digests, booleans for outcomes, no episode fields on a
+     skipped candidate);
    - the scores recompute from the rows;
    - one execution setting was used throughout;
    - every evaluator commit is on `main` and the protocol files are unmodified;
-   - the metadata is complete and links the report, code, weights and artifacts.
+   - the metadata follows the template exactly, with the documented types, and
+     links the report, code, weights and artifacts.
+
+   The check covers the submitted files. It does not download the artifacts or
+   the weights; the maintainers' review below covers those.
 
 ## Review
 
