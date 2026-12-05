@@ -9,7 +9,7 @@ model:
   version: handson-v1
   type: [WAM]
 links:
-  report: https://open-gigaai.github.io/giga-world-policy/
+  report: https://arxiv.org/abs/2611.40739
   code: https://github.com/open-gigaai/giga-world-policy
   checkpoint: https://huggingface.co/codecodecode123/posttrain-model
   artifacts: https://huggingface.co/datasets/codecodecode123/hadnson-bench
