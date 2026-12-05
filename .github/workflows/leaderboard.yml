@@ -7,6 +7,7 @@ on:
       - 'handson/handson/evaluation/suite.py'
       - 'tools/check_leaderboard_submissions.py'
       - 'tools/build_leaderboard.py'
+      - '.github/workflows/leaderboard.yml'
   push:
     branches: [main]
     paths:
@@ -27,7 +28,18 @@ jobs:
           cache-dependency-path: requirements/cpu-test-lock.txt
       - run: python -m pip install -r requirements/cpu-test-lock.txt
       - run: python -m pip install --no-deps -e './handson[test]'
-      - run: python tools/check_leaderboard_submissions.py --git-ref origin/main
+      # On pull requests, also check that a submission changes only its own
+      # leaderboard/submissions/<id>/ directory.
+      - name: Check submissions
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          args=(--git-ref origin/main)
+          if [ -n "$BASE_REF" ]; then
+            git fetch origin "$BASE_REF"
+            args+=(--changed-from "origin/$BASE_REF")
+          fi
+          python tools/check_leaderboard_submissions.py "${args[@]}"
       # Submission PRs only add their directory; maintainers rebuild the
       # published table after merging (tools/build_leaderboard.py), so CI
       # checks that the table composes rather than that it is current.

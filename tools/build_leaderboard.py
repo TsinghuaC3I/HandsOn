@@ -167,7 +167,9 @@ def submission_entries():
     from handson.evaluation import leaderboard as lb
     notes = json.loads(ANNOTATIONS.read_text())["entries"]
     entries = []
-    folders = sorted(p for p in SUBMISSIONS.iterdir() if p.is_dir()) if SUBMISSIONS.is_dir() else []
+    folders, layout = lb.submission_folders(SUBMISSIONS)
+    if layout:
+        raise SystemExit(f"{SUBMISSIONS.relative_to(ROOT)}: {layout[0]}")
     for folder in folders:
         report = lb.validate_submission(folder, git_repo=ROOT)
         if report["errors"]:

@@ -11,6 +11,7 @@ has its planned number of trials. Different GPUs or drivers may reject
 different candidates, so the accepted seeds can differ slightly between runs;
 every skipped candidate is recorded with its evidence.
 """
+import datetime
 import hashlib
 import json
 import math
@@ -476,6 +477,10 @@ def build_summary(rows, track, evaluators, manifest_digest=None):
 
 
 # ----------------------------------------------------------------- submission
+SUBMISSIONS_DIR = "leaderboard/submissions"
+SUBMISSIONS_README = "README.md"
+# A submission directory holds exactly these files.
+SUBMISSION_FILES = ("metadata.yaml", "results.jsonl", "summary.json")
 REQUIRED_METADATA = {
     ("protocol",): str, ("track",): str,
     ("submission", "team"): str, ("submission", "organization"): str, ("submission", "contact_email"): str,
@@ -486,6 +491,22 @@ REQUIRED_METADATA = {
     ("interface", "transport"): str, ("interface", "action_horizon"): int,
     ("interface", "history_frames"): int, ("interface", "uses_task_identifier"): bool,
 }
+# The remaining fields of templates/metadata.yaml; any other key is rejected.
+OPTIONAL_METADATA = {
+    ("model", "parameters_billion"): "a positive number or null",
+    ("interface", "max_model_calls_per_trial"): "a positive integer or null",
+    ("hardware",): "a string",
+    ("notes",): "a string",
+}
+METADATA_SECTIONS = ("submission", "model", "links", "training", "interface")
+LINK_FIELDS = ("report", "code", "checkpoint", "artifacts")  # each must be a public http(s) URL
+EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+ATTEMPT_NAME = re.compile(r"^attempt_[0-9]{2}$")
+COMMIT = re.compile(r"^[0-9a-f]{40}$")
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
+EXECUTION_FIELDS = ("transport", "action_horizon", "history_frames", "history_stride", "render_stride")
+# Row fields recorded only for a scored attempt; a skipped candidate leaves them null.
+EPISODE_FIELDS = ("stop_reason", "steps", "goal_id", "prompt_variant", "setting_id", "execution")
 
 
 def _get(data, path):
@@ -500,6 +521,168 @@ def _is_url(value):
     return isinstance(value, str) and re.match(r"^https?://\S+$", value) is not None
 
 
+def _has_type(value, kind):
+    """Exact YAML/JSON types: a boolean is not an integer and a string must not be blank."""
+    if kind is bool or kind is int:
+        return type(value) is kind
+    if kind is str:
+        return isinstance(value, str) and bool(value.strip())
+    if kind is list:
+        return isinstance(value, list) and bool(value)
+    return isinstance(value, kind)
+
+
+def _count(value, minimum=0, nullable=False):
+    return (nullable and value is None) or (type(value) is int and value >= minimum)
+
+
+def _valid_date(text):
+    try:
+        datetime.date(int(text[:4]), int(text[4:6]), int(text[6:8]))
+    except ValueError:
+        return False
+    return True
+
+
+def submission_folders(root):
+    """Submission directories under ``root`` (leaderboard/submissions) and errors for anything else there.
+
+    The folder holds only its README and one directory per submission, so a file placed
+    directly in it can never pass the checks unnoticed.
+    """
+    root = Path(root)
+    if not root.is_dir():
+        return [], []
+    folders, errors = [], []
+    for entry in sorted(root.iterdir()):
+        if entry.is_dir() and not entry.is_symlink():
+            folders.append(entry)
+        elif entry.name != SUBMISSIONS_README:
+            errors.append(f"{entry.name} is not a submission directory; put metadata.yaml, results.jsonl and "
+                          f"summary.json in {SUBMISSIONS_DIR}/<YYYYMMDD_team_model>/")
+    return folders, errors
+
+
+def pull_request_scope_errors(changes):
+    """Errors for a pull request's changed files, given as ``(status, path)`` pairs from git diff.
+
+    A pull request that touches leaderboard/submissions changes exactly one submission
+    directory and nothing else; the submissions README may change only on its own.
+    """
+    prefix = SUBMISSIONS_DIR + "/"
+    inside = [path for _, path in changes if path.startswith(prefix)]
+    if not inside:
+        return []
+    errors = []
+    folders = sorted({path[len(prefix):].split("/", 1)[0] for path in inside if "/" in path[len(prefix):]})
+    loose = sorted(path for path in inside if "/" not in path[len(prefix):])
+    stray = [path for path in loose if path != prefix + SUBMISSIONS_README]
+    if stray:
+        errors.append(f"files added directly under {SUBMISSIONS_DIR}/ ({', '.join(stray[:3])}); "
+                      f"a submission goes in {SUBMISSIONS_DIR}/<YYYYMMDD_team_model>/")
+    if len(folders) > 1:
+        errors.append(f"a pull request changes one submission directory, not {len(folders)} ({', '.join(folders[:3])})")
+    elif folders:
+        home = prefix + folders[0] + "/"
+        outside = sorted(path for _, path in changes if not path.startswith(home) and path not in stray)
+        if outside:
+            errors.append(f"a submission pull request changes only {home}; it also changes "
+                          f"{', '.join(outside[:3])}{' ...' if len(outside) > 3 else ''}")
+    return errors
+
+
+def _metadata_errors(metadata, track):
+    """Exact schema of templates/metadata.yaml: known keys only, with the documented types."""
+    errors = []
+    for key, kind in REQUIRED_METADATA.items():
+        if not _has_type(_get(metadata, key), kind):
+            errors.append(f"metadata.{'.'.join(key)} must be a non-empty {kind.__name__}")
+    known = set(REQUIRED_METADATA) | set(OPTIONAL_METADATA) | {("links", key) for key in LINK_FIELDS}
+    for name, value in metadata.items():
+        if name in METADATA_SECTIONS:
+            if not isinstance(value, dict):
+                errors.append(f"metadata.{name} must be a mapping")
+                continue
+            errors.extend(f"metadata.{name}.{key} is not a field of templates/metadata.yaml"
+                          for key in value if (name, key) not in known)
+        elif (name,) not in known:
+            errors.append(f"metadata.{name} is not a field of templates/metadata.yaml")
+    params = _get(metadata, ("model", "parameters_billion"))
+    if params is not None and not (type(params) in (int, float) and params > 0):
+        errors.append(f"metadata.model.parameters_billion must be {OPTIONAL_METADATA[('model', 'parameters_billion')]}")
+    for key in (("hardware",), ("notes",)):
+        if key[0] in metadata and metadata[key[0]] is not None and not isinstance(metadata[key[0]], str):
+            errors.append(f"metadata.{key[0]} must be {OPTIONAL_METADATA[key]}")
+    calls = _get(metadata, ("interface", "max_model_calls_per_trial"))
+    if not _count(calls, 1, nullable=True):
+        errors.append("metadata.interface.max_model_calls_per_trial must be a positive integer or null")
+    elif track == "zero_shot" and calls is None:
+        errors.append("zero_shot submissions must report interface.max_model_calls_per_trial")
+    for key in ("action_horizon", "history_frames"):
+        value = _get(metadata, ("interface", key))
+        if type(value) is int and value < 1:
+            errors.append(f"metadata.interface.{key} must be at least 1")
+    email = _get(metadata, ("submission", "contact_email"))
+    if isinstance(email, str) and email.strip() and not EMAIL.match(email.strip()):
+        errors.append("metadata.submission.contact_email must be an email address")
+    types = _get(metadata, ("model", "type"))
+    if isinstance(types, list) and (not all(isinstance(t, str) and t in MODEL_TYPES for t in types)
+                                    or len(set(types)) != len(types)):
+        errors.append(f"metadata.model.type entries must be distinct values from {list(MODEL_TYPES)}")
+    return errors
+
+
+def _row_type_error(row):
+    """Field types the checks below rely on; a row that fails them cannot be checked further."""
+    if not isinstance(row["task"], str) or not isinstance(row["suite"], str) or not isinstance(row["status"], str):
+        return "task, suite and status must be strings"
+    for key in ("candidate", "trial", "seed"):
+        if not _count(row[key], 0, nullable=True):
+            return f"{key} must be a non-negative integer or null"
+    if not _count(row["attempts"]):
+        return "attempts must be a non-negative integer"
+    if row["evaluator_commit"] is not None and not isinstance(row["evaluator_commit"], str):
+        return "evaluator_commit must be a string or null"
+    return None
+
+
+def _row_shape_errors(row):
+    """Status-specific fields of a scored trial or a skipped candidate, as the suite writes them."""
+    status, errors = row["status"], []
+    if status not in ("scored", SKIPPED):
+        return errors  # missing and invalid trials are rejected on their own
+    if row["candidate"] is None or row["seed"] is None:
+        errors.append("candidate and seed must be recorded")
+    if not _count(row["attempts"], 1):
+        errors.append("attempts must be at least 1")
+    if not (isinstance(row["scored_attempt"], str) and ATTEMPT_NAME.match(row["scored_attempt"])):
+        errors.append("scored_attempt must name an attempt_NN directory")
+    if not (isinstance(row["evaluator_commit"], str) and COMMIT.match(row["evaluator_commit"])):
+        errors.append("evaluator_commit must be a 40-character git commit")
+    if not (isinstance(row["result_sha256"], str) and SHA256.match(row["result_sha256"])):
+        errors.append("result_sha256 must be a SHA-256 hex digest")
+    if status == SKIPPED:
+        if not (isinstance(row["reason"], str) and row["reason"].startswith("native reset rejected")):
+            errors.append("a skipped candidate records its native reset rejection as the reason")
+        set_fields = [key for key in EPISODE_FIELDS if row[key] is not None]
+        if set_fields:
+            errors.append(f"a skipped candidate has no episode, but sets {', '.join(set_fields)}")
+        return errors
+    if row["trial"] is None or type(row["success"]) is not bool or row["reason"] is not None:
+        errors.append("a scored trial has a trial number, a boolean success and no reason")
+    if not isinstance(row["stop_reason"], str) or not _count(row["steps"]):
+        errors.append("a scored trial records its stop_reason and step count")
+    if not all(row[key] is None or isinstance(row[key], str) for key in ("goal_id", "prompt_variant", "setting_id")):
+        errors.append("goal_id, prompt_variant and setting_id must be strings or null")
+    execution = row["execution"]
+    if not (isinstance(execution, dict) and set(execution) == set(EXECUTION_FIELDS)
+            and isinstance(execution["transport"], str) and _count(execution["action_horizon"], 1)
+            and _count(execution["history_frames"], 1) and _count(execution["history_stride"], 1, nullable=True)
+            and _count(execution["render_stride"], 1, nullable=True)):
+        errors.append(f"execution must have exactly {list(EXECUTION_FIELDS)} with positive integer settings")
+    return errors
+
+
 def _git(repo, *args):
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True).returncode == 0
 
@@ -509,9 +692,15 @@ def validate_submission(path, *, git_repo=None, git_ref=None):
     import yaml
     path = Path(path)
     errors, warnings = [], []
-    if not SUBMISSION_ID.match(path.name):
-        errors.append("directory name must be YYYYMMDD_<team>_<model> in lowercase letters, digits, '-' or '.'")
-    files = {name: path / name for name in ("metadata.yaml", "results.jsonl", "summary.json")}
+    if not SUBMISSION_ID.match(path.name) or not _valid_date(path.name):
+        errors.append("directory name must be YYYYMMDD_<team>_<model> (a real date) in lowercase letters, "
+                      "digits, '-' or '.'")
+    if not path.is_dir():
+        return dict(errors=errors + [f"{path} is not a directory"], warnings=warnings)
+    extra = sorted(entry.name for entry in path.iterdir() if entry.name not in SUBMISSION_FILES)
+    if extra:
+        errors.append(f"unexpected entries {extra}; a submission directory holds only {', '.join(SUBMISSION_FILES)}")
+    files = {name: path / name for name in SUBMISSION_FILES}
     missing = [name for name, file in files.items() if not file.is_file()]
     if missing:
         return dict(errors=errors + [f"missing {', '.join(missing)}"], warnings=warnings)
@@ -524,17 +713,12 @@ def validate_submission(path, *, git_repo=None, git_ref=None):
         return dict(errors=errors + [f"unreadable submission file: {exc}"], warnings=warnings)
     if not isinstance(metadata, dict):
         return dict(errors=errors + ["metadata.yaml must be a mapping"], warnings=warnings)
-    for key, kind in REQUIRED_METADATA.items():
-        value = _get(metadata, key)
-        if not isinstance(value, kind) or (kind is str and not value.strip()) or (kind is list and not value):
-            errors.append(f"metadata.{'.'.join(key)} must be a non-empty {kind.__name__}")
     track = metadata.get("track")
+    errors.extend(_metadata_errors(metadata, track))
     if metadata.get("protocol") != PROTOCOL:
         errors.append(f"metadata.protocol must be {PROTOCOL}")
     if track not in TRACKS:
         return dict(errors=errors + [f"metadata.track must be one of {sorted(TRACKS)}"], warnings=warnings)
-    if not set(_get(metadata, ("model", "type")) or []) <= set(MODEL_TYPES):
-        errors.append(f"metadata.model.type entries must be in {list(MODEL_TYPES)}")
     if _get(metadata, ("training", "transfer16_data")) is not False:
         errors.append("Transfer-16 tasks must not contribute training data (training.transfer16_data: false)")
     if _get(metadata, ("training", "evaluation_feedback_used")) is not False:
@@ -553,11 +737,17 @@ def validate_submission(path, *, git_repo=None, git_ref=None):
     # Planned trials, skipped candidates and per-row fields.
     plans = {row["task"]: row for row in manifest(track)}
     position = {task: index for index, task in enumerate(plans)}
-    by_task = {}
+    by_task, shape = {}, []
     for index, row in enumerate(rows):
         if not isinstance(row, dict) or set(row) != set(ROW_FIELDS):
             errors.append(f"results.jsonl line {index + 1} must have exactly the fields {list(ROW_FIELDS)}")
             return dict(errors=errors, warnings=warnings)
+        problem = _row_type_error(row)
+        if problem:
+            errors.append(f"results.jsonl line {index + 1}: {problem}")
+            return dict(errors=errors, warnings=warnings)
+        shape.extend(f"results.jsonl line {index + 1} ({row['task']} candidate {row['candidate']}): {message}"
+                     for message in _row_shape_errors(row))
         plan = plans.get(row["task"])
         if plan is None:
             errors.append(f"task {row['task']} is not in the {track} track")
@@ -567,6 +757,9 @@ def validate_submission(path, *, git_repo=None, git_ref=None):
         if row["status"] not in TRIAL_STATUSES + (SKIPPED,):
             errors.append(f"{row['task']} candidate {row['candidate']} has unknown status {row['status']!r}")
         by_task.setdefault(row["task"], []).append(row)
+    errors.extend(shape[:10])
+    if len(shape) > 10:
+        errors.append(f"... and {len(shape) - 10} more results.jsonl field errors")
     absent = sorted(set(plans) - set(by_task))
     if absent:
         errors.append(f"{len(absent)} planned tasks have no rows, e.g. {absent[0]}")
