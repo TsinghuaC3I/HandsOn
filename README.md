@@ -34,28 +34,45 @@ visual and goal-preserving prompt randomization.
   <img src="docs/pics/handson-overview.png" alt="HandsOn paper overview: robot platform, representative tasks, dataset statistics, and Core-50 evaluation results" width="1000">
 </p>
 
-> **Dataset releases:** The paper corpus contains **18,000 PhysX/Wuji1 demonstrations**.
+> 📦 **Dataset releases:** The paper corpus contains **18,000 PhysX/Wuji1 demonstrations**.
 > The [Newton + Wuji2 addition](docs/newton-wuji2-dataset.md) contains **10,000 raw trajectories**,
 > selected as the shortest 200 per Core task, with matching V16 rendering code.
 
-- **Core-50** — 50 tasks with demonstrations and execution tests, spanning
+- 🎯 **Core-50** — 50 tasks with demonstrations and execution tests, spanning
   functional tool use, numerical and spatial grounding, articulation,
   pick-and-place, and bimanual coordination.
-- **Transfer-16** — 16 evaluation-only tasks, with no target-task
+- 🧭 **Transfer-16** — 16 evaluation-only tasks, with no target-task
   demonstrations, covering asset and relation transfer, skill composition
   (6 compositional tasks), and deformable manipulation (3 tasks).
 
-## Timeline
+## 📰 News
 
+- **2026-12-06 — First community leaderboard entry.** [GigaWorld-Policy-0.6](leaderboard/submissions/20261204_gigaai_gigaworld-policy-0.6) from GigaAI Team joins the [leaderboard](https://llltttwww.github.io/HandsOn-website/leaderboard.html) with 23.4% overall success.
+- **2026-11-28 — GPT-6.2 Astra results.** Zero-shot with `move_eef` and a 100-call budget: 51/660 (7.7%) overall; [results and protocol](docs/gpt62-astra-results.md).
 - **2026-11-17 — Open leaderboard submissions.** Other teams can submit results under the frozen `handson-eval-v1` protocol; see the [submission guide](leaderboard/README.md).
+- **2026-11-12 — Unified leaderboard.** Core-50, Transfer-16 and 66-task overall success for the paper models and prompted controllers in [one table](docs/leaderboard.md).
 - **2026-11-08 — Newton + Wuji Hand 2 data.** Released [10,000 raw trajectories](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/newton_wuji2), 200 per Core task selected by shortest duration, and the [V16/Wuji2 rendering code and method](docs/newton-wuji2-dataset.md).
 - **2026-11-03 — Upload weights.** Released the eight paper multi-task [checkpoints on Hugging Face](https://huggingface.co/Cyan666/HandsOn-Checkpoints).
 - **2026-11-02 — Fix reset bugs.** Fixed task reset bugs and restored the paper evaluation workflow ([#7](https://github.com/TsinghuaC3I/HandsOn/pull/7)).
 - **2026-10-20 — Initial commit.** Released the HandsOn code and task suite ([commit](https://github.com/TsinghuaC3I/HandsOn/commit/be2b59aad016869e8cede1f485d64e3c2d191685)).
 
-## Repository layout
+## 📚 Documentation
 
-```
+| Guide | What it covers |
+| :-- | :-- |
+| [Task reference](docs/tasks.md) | A one-line description of every one of the 66 tasks |
+| [Installation and testing](docs/installation.md) | Simulator environment, CPU test lock and validation limits |
+| [Paper model evaluation](docs/paper-models.md) | Inference environments for the eight multi-task models and single-task DP |
+| [Policy integration](docs/custom_policy_integration.md) | Policy contract, transports, history inputs and scoring exceptions |
+| [Default rendering](docs/rendering.md) | Asset and capture contracts of the default appearance |
+| [Newton evaluation](docs/newton-evaluation.md) | Optional Newton backend for insert-peg and place-fruit-in-bucket |
+| [Newton + Wuji2 trajectories](docs/newton-wuji2-dataset.md) | 10,000 raw trajectories and their three-view renderer |
+| [Expert replay](docs/expert-replay.md) | Replaying released expert episodes, with tested scope and limits |
+| [Leaderboard](docs/leaderboard.md) · [submission guide](leaderboard/README.md) | The unified table, its protocol and how to submit |
+
+## 🗂️ Repository layout
+
+```text
 handson/                    Python package
   handson/interfaces.py     shared policy protocol and validation
   handson/eef52.py          measured state and physical action adapter
@@ -77,7 +94,7 @@ scripts/                    collection, playback and validation utilities
 openpi/                     adapted OpenPI π0.5 training/serving stack
 ```
 
-## Task naming
+## 🏷️ Task naming
 
 Every task is named `<paper-id>_<paper-name-slug>`:
 
@@ -96,7 +113,7 @@ Examples: `t12_load_and_start_microwave`, `t37_scrub_bottle`,
 
 A one-line description of every task is in **[docs/tasks.md](docs/tasks.md)**.
 
-## Installation
+## 🛠️ Installation
 
 The default PhysX environment requires **Python 3.11**, NVIDIA Isaac Sim **5.1.0.0**,
 Isaac Lab **v2.3.2** (Python package version 0.54.2), and an NVIDIA GPU.
@@ -118,7 +135,7 @@ The optional [Newton evaluator](docs/newton-evaluation.md) uses a separate
 Python 3.12 / Isaac Sim 6 environment. Its current task scope is insert-peg and
 place-fruit-in-bucket, with the same default appearance and policy interface.
 
-## Quick start
+## 🚀 Quick start
 
 The demonstration dataset is optional. The paper ROKAE/Wuji robot and prepared
 rendering assets are bundled, with [source and license records](docs/robot-assets.md).
@@ -133,7 +150,7 @@ python -m handson.evaluation --task t12_load_and_start_microwave \
 This writes three camera videos, initial/final PNGs and runtime receipts.
 It is a diagnostic and does not produce a policy score.
 
-## Evaluation
+## 🧪 Evaluation
 
 The release includes adapters for π0.5, DM0.5, HY-Embodied-0.5-VLA,
 LingBot-VLA, OpenWAM, FastWAM, Motus, Spatial Forcing and single-task DP.
@@ -182,7 +199,7 @@ The previous `handson_openpi_client.cli.evaluate --config ...` command is an
 alias to this evaluator. It reads only `env_name` from the YAML; old camera,
 hand, prompt and timeout fields do not override the packaged protocol.
 
-## Default rendering
+## 🎨 Default rendering
 
 The release includes ROKAE arm and Wuji hand meshes, converted visual layers,
 routed wrist cables, station CAD and PBR room materials. Core evaluation also
@@ -211,7 +228,7 @@ separate from the environment's policy observation cameras. See
 
 The installed-package validation results, task matrix and three-view samples are in [release validation](docs/release-validation.md).
 
-## Dataset
+## 💾 Dataset
 
 The Hugging Face repository contains two separate releases: the paper
 **PhysX/Wuji1** LeRobot corpus and the **Newton/Wuji2** raw trajectory addition.
@@ -257,7 +274,7 @@ print(sample["action"].shape)             # (16, 52)
 The reader indexes frames and provides episode-end padding masks, active-side
 masks and three camera images. See the dataset card for schema and split details.
 
-## Expert action replay
+## 🔁 Expert action replay
 
 Matching an EEF52 robot state or reset seed does not restore a historical scene.
 For `e015401` (`t34_roll_ball_through_gate`), an additional initial-state bundle
@@ -283,33 +300,28 @@ dataset's episode/source mapping without starting the simulator:
 python -m handson.replay.provenance --episode e015401
 ```
 
-## Task acceptance
+## ✅ Task acceptance
 
 `taskdev/` contains the fail-closed contract used to accept each task.  Every
 task report must pass all nine checks — `schema`, `assets`, `reachability`,
 `contact`, `reset`, `success`, `camera`, `stability`, `collection` — with
 measured evidence, or the task is rejected.
 
-## Results
+## 🏆 Leaderboard
 
-To reproduce Table 6 ordered progress from Transfer-16 control-step logs, use the
-[offline scorer, stage definitions, and example](tools/transfer16_progress/).
-
-See the [unified leaderboard](docs/leaderboard.md) for Core-50, Transfer-16
-and the 66-task overall average. The [interactive project leaderboard](https://llltttwww.github.io/HandsOn-website/leaderboard.html)
-includes the later Fable 5.2 evaluation. Its **29/660 (4.4%)** result is a
-[post-hoc 100-response cutoff](docs/fable52-results.md) of trajectories
-originally allowed 500 calls, not an independent 100-call rerun. The current
-snapshot covers 660 cutoff outcomes with 656 original trials independently audited.
-
-**GPT-6.2 Astra** with `move_eef` achieves **46/500 (9.20%)** on Core-50 and
-**5/160 (3.13%)** on Transfer-16, or **51/660 (7.73%)** overall. Every trial
-uses a 100-call budget. [Results and protocol](docs/gpt62-astra-results.md).
+The [interactive leaderboard](https://llltttwww.github.io/HandsOn-website/leaderboard.html) ranks every entry by Core-50, Transfer-16
+and the 66-task overall average, with each model's organization, type and
+protocol; [docs/leaderboard.md](docs/leaderboard.md) keeps a Markdown copy of the ranking.
+Prompted-controller entries link their per-task results and protocols:
+[GPT-6](docs/gpt6-results.md), [GPT-6.2 Astra](docs/gpt62-astra-results.md) and
+[Fable 5.2](docs/fable52-results.md).
 
 To submit your own results, run the `handson-eval-v1` trials with
 `python -m handson.evaluation.suite` and open a pull request; the
 [submission guide](leaderboard/README.md) covers tracks, rules, release
 requirements and review.
+
+## 📊 Results
 
 Over 40,000 Core-50 episodes across diffusion policies, vision-language-action
 models, and world-action models, the best of eight multi-task checkpoints
@@ -327,6 +339,9 @@ strategies, while the minimal palm-and-finger interface leaves substantial
 execution challenges. See the [GPT-6 results and protocol](docs/gpt6-results.md)
 for per-task outcomes, measured diagnostics, and comparison limits.
 
+To reproduce Table 6 ordered progress from Transfer-16 control-step logs, use the
+[offline scorer, stage definitions, and example](tools/transfer16_progress/).
+
 These numbers come from the manuscript's evaluation.  Reproducing them end to
 end additionally requires the policy checkpoints, which are **not** distributed
 with this repository; see the manuscript for the training recipe.  The environments, protocol data and success predicates are packaged here.
@@ -334,7 +349,7 @@ Runtime diagnostics and a trained checkpoint evaluation are separate checks;
 matching a manuscript score also requires its checkpoint, seed/goal selection
 and language protocol.
 
-## Reproducibility
+## 🔬 Reproducibility
 
 | Artifact | Where |
 |---|---|
@@ -342,6 +357,7 @@ and language protocol.
 | Evaluation configs | `configs/multi_task/*.yaml` |
 | GPT-6 660-trial results | [Protocol and results](docs/gpt6-results.md), [JSON](docs/results/gpt6-results-20261019.json) |
 | GPT-6.2 Astra 660-trial results | [Protocol and results](docs/gpt62-astra-results.md), [JSON](docs/results/gpt62-astra-call100.json) |
+| Fable 5.2 call-100 results | [Protocol and results](docs/fable52-results.md), [JSON](docs/results/fable52-call100.json) |
 | Task acceptance evidence | `taskdev/tasks/*/validation_report.yaml` |
 | PhysX demonstration dataset | [Hugging Face](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets) |
 | Newton + Wuji2 demonstration dataset | [10,000 raw trajectories](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/newton_wuji2) · [rendering method](docs/newton-wuji2-dataset.md) |
@@ -354,7 +370,7 @@ archived inputs for Core-50. Simulator/driver differences and native reset
 rejection must still be recorded; the evaluator does not automatically replace
 an archived reset candidate.
 
-## Contributing
+## 🤝 Contributing
 
 Issues and pull requests are welcome.  For a new task, `taskdev/` defines the
 acceptance contract a task must satisfy — see `taskdev/schema/` for the
@@ -362,7 +378,7 @@ manifest schema and `taskdev/templates/` for the starting documents.
 Leaderboard results are submitted as pull requests under
 `leaderboard/submissions/`; see the [submission guide](leaderboard/README.md).
 
-## Acknowledgements
+## 🙏 Acknowledgements
 
 HandsOn is built on NVIDIA Isaac Sim and Isaac Lab.  HandsOn incorporates selected
 task designs and assets from [DexJoCo](https://github.com/brave-eai/dexjoco) and
@@ -371,12 +387,12 @@ adaptations are documented in the paper appendix and [repository notices](NOTICE
 Robot descriptions, manufacturer sources and license notices are listed in
 [robot assets and attribution](docs/robot-assets.md).
 
-## License
+## ⚖️ License
 
 MIT — see [LICENSE](LICENSE).  Third-party components and task-design lineage
 are noted in [NOTICE](NOTICE).
 
-## Citation
+## 📝 Citation
 
 ```bibtex
 @article{luo2026handson,
