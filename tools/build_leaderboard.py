@@ -196,7 +196,7 @@ def submission_entries():
                          f"{execution['transport']}, horizon {execution['action_horizon']}; "
                          f"{summary['counts']['reset_rejected']} reset-rejected candidates skipped"),
             "source": f"leaderboard/submissions/{folder.name}",
-            "track": summary["track"], "evaluation": "self_reported",
+            "track": summary["track"], "evaluation": "submitting_team",
             "contributor": meta["submission"]["team"],
             "organization": meta["submission"]["organization"], "model_type": meta["model"]["type"],
             "ranked": overall is not None and note.get("ranked", True),

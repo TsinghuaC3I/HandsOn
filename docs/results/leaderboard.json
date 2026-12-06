@@ -18,7 +18,7 @@
       "protocol": "handson-eval-v1 (Multi-task policy); openpi_websocket, horizon 16; 248 reset-rejected candidates skipped",
       "source": "leaderboard/submissions/20261204_gigaai_gigaworld-policy-0.6",
       "track": "multi_task",
-      "evaluation": "self_reported",
+      "evaluation": "submitting_team",
       "contributor": "GigaAI Team",
       "organization": "GigaAI",
       "model_type": [
