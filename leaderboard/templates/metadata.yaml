@@ -6,13 +6,13 @@ track: multi_task                 # multi_task | single_task | zero_shot
 
 submission:
   team: Example Lab               # shown as the contributor
-  organization: Example University
+  organization: Example University  # shown with the model on the leaderboard
   contact_email: handson-submission@example.org   # public; a team alias is fine
 
 model:
   name: ExampleVLA                # display name
   version: v1.0                   # checkpoint tag, commit or API model version
-  type: [VLA]                     # any of VLA, WAM, DP, IL, VLM, LLM, Agent, RL, Other
+  type: [VLA]                     # any of VLA, WAM, DP, IL, VLM, LLM, Agent, RL, Other; shown as a tag
   parameters_billion: 3.0         # optional
 
 links:                            # all four are required and must stay public while the entry is listed

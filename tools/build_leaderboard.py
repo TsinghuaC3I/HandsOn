@@ -29,16 +29,18 @@ ANNOTATIONS = ROOT / "leaderboard" / "annotations.json"
 TABLE = ROOT / "docs" / "leaderboard.md"
 BEGIN, END = "<!-- leaderboard-table:begin -->", "<!-- leaderboard-table:end -->"
 
-# Core and Transfer success rates are the one-decimal values in the manuscript.
+# Core and Transfer success rates are the one-decimal values in the manuscript. The
+# organization is the first-listed affiliation of each model's own release; model types use
+# the submission vocabulary (handson.evaluation.leaderboard.MODEL_TYPES).
 PAPER_MODELS = [
-    ("OpenWAM", 29.1, 0.4),
-    ("FastWAM", 26.4, 0.0),
-    ("pi0.5", 24.9, 0.1),
-    ("DM0.5", 21.4, 0.9),
-    ("LingBot-VLA", 19.7, 0.0),
-    ("HY-Embodied", 18.9, 0.0),
-    ("Motus", 18.1, 0.1),
-    ("Spatial Forcing", 12.4, 0.1),
+    ("OpenWAM", 29.1, 0.4, "National University of Singapore", ["WAM"]),
+    ("FastWAM", 26.4, 0.0, "Tsinghua University", ["WAM"]),
+    ("pi0.5", 24.9, 0.1, "Physical Intelligence", ["VLA"]),
+    ("DM0.5", 21.4, 0.9, "Dexmal", ["VLA"]),
+    ("LingBot-VLA", 19.7, 0.0, "Robbyant", ["VLA"]),
+    ("HY-Embodied", 18.9, 0.0, "Tencent", ["VLA"]),
+    ("Motus", 18.1, 0.1, "Tsinghua University", ["WAM"]),
+    ("Spatial Forcing", 12.4, 0.1, "HKUST (Guangzhou)", ["VLA"]),
 ]
 
 
@@ -116,7 +118,7 @@ def refresh_fable(fable_source):
 def team_entries(fable, gpt62):
     """Manuscript models, prompted controllers and the single-task DP reference."""
     entries = []
-    for name, core, transfer in PAPER_MODELS:
+    for name, core, transfer, organization, model_type in PAPER_MODELS:
         entries.append({
             "model": name, "core_percent": core, "transfer_percent": transfer,
             "overall_percent": round((50 * core + 16 * transfer) / 66, 1),
@@ -124,18 +126,19 @@ def team_entries(fable, gpt62):
             "protocol": "Paper trained checkpoint: 100 planned Core trials/task; 50 planned Transfer trials/task.",
             "source": "https://arxiv.org/abs/2610.26765",
             "track": "multi_task", "evaluation": "handson_team", "contributor": "HandsOn team", "ranked": True,
+            "organization": organization, "model_type": model_type,
         })
     assert sum(task["successes_within_100"] for task in fable["tasks"]) == 29
     core, transfer = (gpt62["suites"][suite] for suite in ("Core-50", "Transfer-16"))
     assert (core["trials"], transfer["trials"], gpt62["audited_trials"]) == (500, 160, 660)
-    for name, core_n, transfer_n, description, link in [
-        ("GPT-6 (move_eef)", 26, 3,
+    for name, organization, core_n, transfer_n, description, link in [
+        ("GPT-6 (move_eef)", "OpenAI", 26, 3,
          "Prompted controller; recorded context and call budgets vary across completed trials.",
          "docs/gpt6-results.md"),
-        ("GPT-6.2 Astra (move_eef)", core["successes"], transfer["successes"],
+        ("GPT-6.2 Astra (move_eef)", "OpenAI", core["successes"], transfer["successes"],
          "Prompted controller at medium reasoning effort. Ten fixed trials per task with a 100-call limit.",
          "docs/gpt62-astra-results.md"),
-        ("Fable 5.2 (move_eef)", 26, 3,
+        ("Fable 5.2 (move_eef)", "Anthropic", 26, 3,
          "Post-hoc 100-response cutoff of original 500-call trajectories; not a 100-call rerun.",
          "docs/fable52-results.md"),
     ]:
@@ -148,6 +151,7 @@ def team_entries(fable, gpt62):
             "overall_derived_from_rounded_suite_rates": False,
             "protocol": description, "source": link,
             "track": "zero_shot", "evaluation": "handson_team", "contributor": "HandsOn team", "ranked": True,
+            "organization": organization, "model_type": ["VLM", "Agent"],
         })
     dp = {
         "model": "DP (single-task)", "core_percent": 9.7,
@@ -156,6 +160,7 @@ def team_entries(fable, gpt62):
         "protocol": "Core-only single-task reference; 38 tasks use an earlier goal sampler. Not ranked across 66 tasks.",
         "source": "https://arxiv.org/abs/2610.26765",
         "track": "single_task", "evaluation": "handson_team", "contributor": "HandsOn team", "ranked": False,
+        "organization": "Columbia University", "model_type": ["DP"],
     }
     return entries, dp
 
@@ -193,6 +198,7 @@ def submission_entries():
             "source": f"leaderboard/submissions/{folder.name}",
             "track": summary["track"], "evaluation": "self_reported",
             "contributor": meta["submission"]["team"],
+            "organization": meta["submission"]["organization"], "model_type": meta["model"]["type"],
             "ranked": overall is not None and note.get("ranked", True),
             "submission_id": folder.name, "listed_at": f"{folder.name[:4]}-{folder.name[4:6]}-{folder.name[6:8]}",
             "ci95_percent": (overall or suites["core"])["ci95_percent"],

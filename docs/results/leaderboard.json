@@ -20,6 +20,10 @@
       "track": "multi_task",
       "evaluation": "self_reported",
       "contributor": "GigaAI Team",
+      "organization": "GigaAI",
+      "model_type": [
+        "WAM"
+      ],
       "ranked": true,
       "submission_id": "20261204_gigaai_gigaworld-policy-0.6",
       "listed_at": "2026-12-04",
@@ -47,7 +51,11 @@
       "track": "multi_task",
       "evaluation": "handson_team",
       "contributor": "HandsOn team",
-      "ranked": true
+      "ranked": true,
+      "organization": "National University of Singapore",
+      "model_type": [
+        "WAM"
+      ]
     },
     {
       "model": "FastWAM",
@@ -60,7 +68,11 @@
       "track": "multi_task",
       "evaluation": "handson_team",
       "contributor": "HandsOn team",
-      "ranked": true
+      "ranked": true,
+      "organization": "Tsinghua University",
+      "model_type": [
+        "WAM"
+      ]
     },
     {
       "model": "pi0.5",
@@ -73,7 +85,11 @@
       "track": "multi_task",
       "evaluation": "handson_team",
       "contributor": "HandsOn team",
-      "ranked": true
+      "ranked": true,
+      "organization": "Physical Intelligence",
+      "model_type": [
+        "VLA"
+      ]
     },
     {
       "model": "DM0.5",
@@ -86,7 +102,11 @@
       "track": "multi_task",
       "evaluation": "handson_team",
       "contributor": "HandsOn team",
-      "ranked": true
+      "ranked": true,
+      "organization": "Dexmal",
+      "model_type": [
+        "VLA"
+      ]
     },
     {
       "model": "LingBot-VLA",
@@ -99,7 +119,11 @@
       "track": "multi_task",
       "evaluation": "handson_team",
       "contributor": "HandsOn team",
-      "ranked": true
+      "ranked": true,
+      "organization": "Robbyant",
+      "model_type": [
+        "VLA"
+      ]
     },
     {
       "model": "HY-Embodied",
@@ -112,7 +136,11 @@
       "track": "multi_task",
       "evaluation": "handson_team",
       "contributor": "HandsOn team",
-      "ranked": true
+      "ranked": true,
+      "organization": "Tencent",
+      "model_type": [
+        "VLA"
+      ]
     },
     {
       "model": "Motus",
@@ -125,7 +153,11 @@
       "track": "multi_task",
       "evaluation": "handson_team",
       "contributor": "HandsOn team",
-      "ranked": true
+      "ranked": true,
+      "organization": "Tsinghua University",
+      "model_type": [
+        "WAM"
+      ]
     },
     {
       "model": "Spatial Forcing",
@@ -138,7 +170,11 @@
       "track": "multi_task",
       "evaluation": "handson_team",
       "contributor": "HandsOn team",
-      "ranked": true
+      "ranked": true,
+      "organization": "HKUST (Guangzhou)",
+      "model_type": [
+        "VLA"
+      ]
     },
     {
       "model": "GPT-6.2 Astra (move_eef)",
@@ -155,7 +191,12 @@
       "track": "zero_shot",
       "evaluation": "handson_team",
       "contributor": "HandsOn team",
-      "ranked": true
+      "ranked": true,
+      "organization": "OpenAI",
+      "model_type": [
+        "VLM",
+        "Agent"
+      ]
     },
     {
       "model": "Fable 5.2 (move_eef)",
@@ -172,7 +213,12 @@
       "track": "zero_shot",
       "evaluation": "handson_team",
       "contributor": "HandsOn team",
-      "ranked": true
+      "ranked": true,
+      "organization": "Anthropic",
+      "model_type": [
+        "VLM",
+        "Agent"
+      ]
     },
     {
       "model": "GPT-6 (move_eef)",
@@ -189,7 +235,12 @@
       "track": "zero_shot",
       "evaluation": "handson_team",
       "contributor": "HandsOn team",
-      "ranked": true
+      "ranked": true,
+      "organization": "OpenAI",
+      "model_type": [
+        "VLM",
+        "Agent"
+      ]
     },
     {
       "model": "DP (single-task)",
@@ -202,7 +253,11 @@
       "track": "single_task",
       "evaluation": "handson_team",
       "contributor": "HandsOn team",
-      "ranked": false
+      "ranked": false,
+      "organization": "Columbia University",
+      "model_type": [
+        "DP"
+      ]
     }
   ]
 }
