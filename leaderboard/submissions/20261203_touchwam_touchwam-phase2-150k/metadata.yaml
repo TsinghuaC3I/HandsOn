@@ -1,0 +1,30 @@
+protocol: handson-eval-v1
+track: multi_task
+submission:
+  team: PHANES AI
+  organization: PHANES AI
+  contact_email: hitzhoujy@163.com
+model:
+  name: TouchWAM-preview
+  version: 1558ee89059d550aaf27e7f62acf03296cd7ce1e
+  type: [WAM]
+links:
+  report: https://github.com/PhanesAI/TouchWAM/blob/7d025a46f21b98487d7f0b8d8e36f45f023b1923/assets/TouchWAM.pdf
+  code: https://github.com/PhanesAI/TouchWAM/tree/7d025a46f21b98487d7f0b8d8e36f45f023b1923
+  checkpoint: https://huggingface.co/PHANES-AI/TouchWAM-HandsOn/tree/1558ee89059d550aaf27e7f62acf03296cd7ce1e
+  artifacts: https://modelscope.cn/datasets/KAI03013/handson-150k-eval-artifacts-redacted
+training:
+  handson_data: HandsOn Core-50 PhysX training split.
+  external_data: >-
+    No external data was used for HandsOn fine-tuning.
+    See the linked TouchWAM paper for pretraining data.
+  pretrained_init: >-
+    TouchWAM Pretrain
+    (https://huggingface.co/PHANES-AI/TouchWAM-Pretrain/tree/7f173e615b86127db278e812164bcf6141d6e34f)
+  transfer16_data: false
+  evaluation_feedback_used: false
+interface:
+  transport: http_physical_eef52
+  action_horizon: 16
+  history_frames: 1
+  uses_task_identifier: false
