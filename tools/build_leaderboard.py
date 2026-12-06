@@ -28,7 +28,6 @@ SUBMISSIONS = ROOT / "leaderboard" / "submissions"
 ANNOTATIONS = ROOT / "leaderboard" / "annotations.json"
 TABLE = ROOT / "docs" / "leaderboard.md"
 BEGIN, END = "<!-- leaderboard-table:begin -->", "<!-- leaderboard-table:end -->"
-STATUS_LABEL = {"handson_team": "HandsOn team", "self_reported": "Self-reported"}
 
 # Core and Transfer success rates are the one-decimal values in the manuscript.
 PAPER_MODELS = [
@@ -237,7 +236,7 @@ def _percent(value):
 
 def table(board):
     """Markdown table: ranked rows (ties share a rank), then unranked and core-only rows, then notes."""
-    lines = ["| Rank | Model | Core-50 | Transfer-16 | Overall | Evaluation |",
+    lines = ["| Rank | Model | Core-50 | Transfer-16 | Overall | Evaluated by |",
              "| ---: | --- | ---: | ---: | ---: | --- |"]
     ranked = [row for row in board["models"] if row["ranked"]]
     for index, row in enumerate(ranked):
@@ -266,7 +265,7 @@ def _row(rank, row):
     transfer = "not evaluated" if row["transfer_percent"] is None else _percent(row["transfer_percent"])
     overall = "not ranked" if row["overall_percent"] is None else _percent(row["overall_percent"])
     return (f"| {rank} | {name} | {_percent(row['core_percent'])} | {transfer} | {overall} | "
-            f"{STATUS_LABEL[row['evaluation']]} |")
+            f"{row['contributor']} |")
 
 
 def render_docs(board):

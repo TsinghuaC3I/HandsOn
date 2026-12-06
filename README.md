@@ -18,10 +18,10 @@
 **A Large-Scale Simulation Benchmark for Generalizable Dexterous Manipulation**
 
 <p align="center">
-  <a href="https://llltttwww.github.io/HandsOn-website/"><img src="docs/pics/badges/project-page.svg" alt="Project Page" height="32"></a>&emsp;
-  <a href="https://arxiv.org/abs/2610.26765"><img src="docs/pics/badges/paper.svg" alt="Paper (arXiv)" height="32"></a>&emsp;
-  <a href="https://huggingface.co/datasets/Cyan666/HandsOn-Datasets"><img src="docs/pics/badges/hugging-face.svg" alt="Hugging Face Dataset" height="32"></a>&emsp;
-  <a href="https://llltttwww.github.io/HandsOn-website/leaderboard.html"><img src="docs/pics/badges/leaderboard.svg" alt="Leaderboard" height="32"></a>
+  <a href="https://llltttwww.github.io/HandsOn-website/"><img src="docs/pics/badges/project-page.svg" alt="Project Page" height="28"></a>&ensp;
+  <a href="https://arxiv.org/abs/2610.26765"><img src="docs/pics/badges/paper.svg" alt="Paper (arXiv)" height="28"></a>&ensp;
+  <a href="https://huggingface.co/datasets/Cyan666/HandsOn-Datasets"><img src="docs/pics/badges/hugging-face.svg" alt="Hugging Face Dataset" height="28"></a>&ensp;
+  <a href="https://llltttwww.github.io/HandsOn-website/leaderboard.html"><img src="docs/pics/badges/leaderboard.svg" alt="Leaderboard" height="28"></a>
 </p>
 
 HandsOn is a simulation data platform and benchmark for dexterous manipulation,

@@ -4,10 +4,10 @@ The [HandsOn leaderboard](../docs/leaderboard.md) accepts results from any team.
 Each submission follows the evaluation protocol **`handson-eval-v1`** and is
 sent as a pull request. The table shows who produced each score:
 
-| Evaluation | Meaning |
+| Evaluated by | Meaning |
 | --- | --- |
 | **HandsOn team** | Evaluated by the maintainers (paper models, GPT-6, GPT-6.2 Astra, Fable 5.2). |
-| **Self-reported** | Run by its authors with the released evaluator, checked by CI and reviewed by the maintainers. Ranked with the other entries. |
+| **Submitting team** (for example, GigaAI Team) | Run by its authors with the released evaluator, checked by CI and reviewed by the maintainers. Ranked with the other entries. |
 
 Listed systems release their code, weights and a technical report (see
 [rules](#rules)), so anyone can rerun them.
@@ -160,7 +160,7 @@ rules, and will state the reason in the pull request.
    check, and on pull requests it also rejects changes to any other file,
    including files placed directly in `leaderboard/submissions/`. After review
    and merging, the maintainers rebuild the published table, and the entry
-   appears in the ranking as **Self-reported**.
+   appears in the ranking under the submitting team's name.
 
    ```bash
    python -m handson.evaluation.suite check leaderboard/submissions/<id> --git-repo . --git-ref origin/main
