@@ -8,7 +8,7 @@
   "submission_protocol": "handson-eval-v1; see leaderboard/README.md",
   "models": [
     {
-      "model": "GigaWorld-Policy-0.6 handson-v1",
+      "model": "GigaWorld-Policy-0.6",
       "core_percent": 30.78,
       "transfer_percent": 0.5,
       "overall_percent": 23.44,
