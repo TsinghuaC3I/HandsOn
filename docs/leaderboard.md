@@ -7,17 +7,18 @@ The single leaderboard reports native task success on Core-50, Transfer-16 and a
 <!-- leaderboard-table:begin -->
 | Rank | Model | Core-50 | Transfer-16 | Overall | Evaluation |
 | ---: | --- | ---: | ---: | ---: | --- |
-| 1 | OpenWAM | 29.1% | 0.4% | 22.1% | HandsOn team |
-| 2 | FastWAM | 26.4% | 0.0% | 20.0% | HandsOn team |
-| 3 | pi0.5 | 24.9% | 0.1% | 18.9% | HandsOn team |
-| 4 | DM0.5 | 21.4% | 0.9% | 16.4% | HandsOn team |
-| 5 | LingBot-VLA | 19.7% | 0.0% | 14.9% | HandsOn team |
-| 6 | HY-Embodied | 18.9% | 0.0% | 14.3% | HandsOn team |
-| 7 | Motus | 18.1% | 0.1% | 13.7% | HandsOn team |
-| 8 | Spatial Forcing | 12.4% | 0.1% | 9.4% | HandsOn team |
-| 9 | [GPT-6.2 Astra (`move_eef`)](gpt62-astra-results.md) | 9.2% | 3.1% | 7.7% | HandsOn team |
-| 10= | [Fable 5.2 (`move_eef`)](fable52-results.md) | 5.2% | 1.9% | 4.4% | HandsOn team |
-| 10= | [GPT-6 (`move_eef`)](gpt6-results.md) | 5.2% | 1.9% | 4.4% | HandsOn team |
+| 1 | [GigaWorld-Policy-0.6 handson-v1](../leaderboard/submissions/20261204_gigaai_gigaworld-policy-0.6) | 30.8% | 0.5% | 23.4% | Self-reported |
+| 2 | OpenWAM | 29.1% | 0.4% | 22.1% | HandsOn team |
+| 3 | FastWAM | 26.4% | 0.0% | 20.0% | HandsOn team |
+| 4 | pi0.5 | 24.9% | 0.1% | 18.9% | HandsOn team |
+| 5 | DM0.5 | 21.4% | 0.9% | 16.4% | HandsOn team |
+| 6 | LingBot-VLA | 19.7% | 0.0% | 14.9% | HandsOn team |
+| 7 | HY-Embodied | 18.9% | 0.0% | 14.3% | HandsOn team |
+| 8 | Motus | 18.1% | 0.1% | 13.7% | HandsOn team |
+| 9 | Spatial Forcing | 12.4% | 0.1% | 9.4% | HandsOn team |
+| 10 | [GPT-6.2 Astra (`move_eef`)](gpt62-astra-results.md) | 9.2% | 3.1% | 7.7% | HandsOn team |
+| 11= | [Fable 5.2 (`move_eef`)](fable52-results.md) | 5.2% | 1.9% | 4.4% | HandsOn team |
+| 11= | [GPT-6 (`move_eef`)](gpt6-results.md) | 5.2% | 1.9% | 4.4% | HandsOn team |
 | - | DP (single-task) | 9.7% | not evaluated | not ranked | HandsOn team |
 <!-- leaderboard-table:end -->
 

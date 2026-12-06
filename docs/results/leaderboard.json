@@ -1,12 +1,41 @@
 {
   "schema": "handson_unified_leaderboard_v1",
-  "updated_utc": "2026-11-27T17:26:11.022482+00:00",
+  "updated_utc": "2026-12-04T00:00:00+00:00",
   "metric": "Native task success; Core-50 and Transfer-16 are task-macro rates. Overall is the 66-task macro mean, weighted by 50 and 16 tasks.",
   "caveat": "Models differ in observations, action interface, interaction budgets and trial counts. Trained-model overall rates are derived from manuscript suite rates rounded to one decimal place.",
   "fable_snapshot_complete_original_audit": false,
   "fable_audited_original_trials": 656,
   "submission_protocol": "handson-eval-v1; see leaderboard/README.md",
   "models": [
+    {
+      "model": "GigaWorld-Policy-0.6 handson-v1",
+      "core_percent": 30.78,
+      "transfer_percent": 0.5,
+      "overall_percent": 23.44,
+      "core_successes": 1539,
+      "core_trials": 5000,
+      "overall_derived_from_rounded_suite_rates": false,
+      "protocol": "handson-eval-v1 (Multi-task policy); openpi_websocket, horizon 16; 248 reset-rejected candidates skipped",
+      "source": "leaderboard/submissions/20261204_gigaai_gigaworld-policy-0.6",
+      "track": "multi_task",
+      "evaluation": "self_reported",
+      "contributor": "GigaAI Team",
+      "ranked": true,
+      "submission_id": "20261204_gigaai_gigaworld-policy-0.6",
+      "listed_at": "2026-12-04",
+      "ci95_percent": [
+        22.67,
+        24.21
+      ],
+      "links": {
+        "report": "https://arxiv.org/abs/2611.40739",
+        "code": "https://github.com/open-gigaai/giga-world-policy",
+        "checkpoint": "https://huggingface.co/codecodecode123/posttrain-model",
+        "artifacts": "https://huggingface.co/datasets/codecodecode123/hadnson-bench"
+      },
+      "transfer_successes": 4,
+      "transfer_trials": 800
+    },
     {
       "model": "OpenWAM",
       "core_percent": 29.1,
