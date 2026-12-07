@@ -1,12 +1,45 @@
 {
   "schema": "handson_unified_leaderboard_v1",
-  "updated_utc": "2026-12-04T00:00:00+00:00",
+  "updated_utc": "2026-12-06T00:00:00+00:00",
   "metric": "Native task success; Core-50 and Transfer-16 are task-macro rates. Overall is the 66-task macro mean, weighted by 50 and 16 tasks.",
   "caveat": "Models differ in observations, action interface, interaction budgets and trial counts. Trained-model overall rates are derived from manuscript suite rates rounded to one decimal place.",
   "fable_snapshot_complete_original_audit": false,
   "fable_audited_original_trials": 656,
   "submission_protocol": "handson-eval-v1; see leaderboard/README.md",
   "models": [
+    {
+      "model": "TouchWAM-preview",
+      "core_percent": 43.02,
+      "transfer_percent": 1.12,
+      "overall_percent": 32.86,
+      "core_successes": 2151,
+      "core_trials": 5000,
+      "overall_derived_from_rounded_suite_rates": false,
+      "protocol": "handson-eval-v1 (Multi-task policy); http_physical_eef52, horizon 16; 251 reset-rejected candidates skipped",
+      "source": "leaderboard/submissions/20261206_phanes-ai_touchwam-preview",
+      "track": "multi_task",
+      "evaluation": "submitting_team",
+      "contributor": "PHANES AI",
+      "organization": "PHANES AI",
+      "model_type": [
+        "WAM"
+      ],
+      "ranked": true,
+      "submission_id": "20261206_phanes-ai_touchwam-preview",
+      "listed_at": "2026-12-06",
+      "ci95_percent": [
+        32.02,
+        33.71
+      ],
+      "links": {
+        "report": "https://github.com/PhanesAI/TouchWAM/blob/7d025a46f21b98487d7f0b8d8e36f45f023b1923/assets/TouchWAM.pdf",
+        "code": "https://github.com/PhanesAI/TouchWAM/tree/7d025a46f21b98487d7f0b8d8e36f45f023b1923",
+        "checkpoint": "https://huggingface.co/PHANES-AI/TouchWAM-HandsOn/tree/1558ee89059d550aaf27e7f62acf03296cd7ce1e",
+        "artifacts": "https://modelscope.cn/datasets/KAI03013/handson-150k-eval-artifacts-redacted"
+      },
+      "transfer_successes": 9,
+      "transfer_trials": 800
+    },
     {
       "model": "GigaWorld-Policy-0.6",
       "core_percent": 30.78,

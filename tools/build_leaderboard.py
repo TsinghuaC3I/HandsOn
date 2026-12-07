@@ -190,6 +190,11 @@ def submission_entries():
         # This submission's version tag identifies the benchmark protocol.
         if folder.name == "20261204_gigaai_gigaworld-policy-0.6" and model["version"] == "handson-v1":
             model_name = model["name"]
+        # A pinned checkpoint revision is already available through the checkpoint link.
+        version = model["version"]
+        if (re.fullmatch(r"[0-9a-f]{40}", version)
+                and meta["links"]["checkpoint"].rstrip("/").endswith("/" + version)):
+            model_name = model["name"]
         entry = {
             "model": model_name,
             "core_percent": suites["core"]["percent"],
