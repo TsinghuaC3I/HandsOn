@@ -265,6 +265,30 @@ def bc011_replay_driver(driver):
     return probed
 
 
+def fu015_replay_driver(driver):
+    """Give the laptop's native contact-gated hinge the operator's TCP command."""
+    source = driver.read_text(encoding="utf-8")
+    loop = "        for index in range(step_count):\n"
+    if source.count(loop) != 1:
+        raise ValueError("FU015 driver has no unique recorded control loop")
+    # The robot still receives its recorded joint drives inside that loop. The
+    # hinge controller also reads the commanded wrist height on each live step.
+    collect = '''        actions = data["action"]
+        if (recording.get("action_storage_layout") != "right_pose_hand_then_left_pose_hand"
+                or actions.shape != (report["steps_recorded"], 54)):
+            raise ValueError("FU015 requires the recorded 54-value right/left operator commands")
+        report["task_operator_input"] = "recorded_action_for_native_hinge_controller"
+'''
+    apply = '''            action = actions[index]
+            if not np.isfinite(action).all():
+                raise ValueError(f"Invalid FU015 operator command at step {index}")
+            raw_env._apply_action({"right": action[:27], "left": action[27:]})
+'''
+    adapted = driver.with_name("physics_replay_fu015.py")
+    adapted.write_text(source.replace(loop, collect + loop + apply), encoding="utf-8")
+    return adapted
+
+
 def prior_resets_for(recording, reset_behavior, *, alternating_pen=False):
     # The first external reset already reconstructs the scene on older collectors.
     # Only the later guard needs a warm-up to take that same path with the episode seed.
@@ -363,6 +387,8 @@ def run(args):
         driver = source / "scripts/physics_replay.py"
         if pen is not None:
             driver = bc011_replay_driver(driver)
+        elif task == "bench320_fu015_laptop_base_stabilized_open":
+            driver = fu015_replay_driver(driver)
         driver_args = [str(driver), str(stage),
                        "--report", str(driver_report), "--extend-steps", "0", "--prior-resets", str(prior_resets)]
         appearance = manifest.get("assets", {}).get("table_appearance") or {}

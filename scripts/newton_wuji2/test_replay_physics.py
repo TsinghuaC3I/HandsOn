@@ -283,6 +283,35 @@ report.write_text(json.dumps(dict(passed=True, replay_commit=manifest['software'
             with self.assertRaisesRegex(ValueError, "Invalid BC011"):
                 replay.bc011_pen(dict(contract, **changes))
 
+    @unittest.skipUnless(importlib.util.find_spec("numpy"), "requires NumPy")
+    def test_laptop_replays_operator_commands_before_recorded_drives(self):
+        import numpy as np
+
+        original = self.root / "physics_replay.py"
+        source = ("def run(recording, data, raw_env, report):\n"
+                  "    if data is not None:\n"
+                  "        step_count = report['steps_recorded']\n"
+                  "        for index in range(step_count):\n"
+                  "            raw_env.drive(index)\n")
+        original.write_text(source)
+        adapted = replay.fu015_replay_driver(original)
+        self.assertEqual(original.read_text(), source)
+        scope = {"np": np}
+        exec(compile(adapted.read_text(), str(adapted), "exec"), scope)
+        actions = np.arange(108, dtype=float).reshape(2, 54)
+        calls = []
+        raw_env = SimpleNamespace(_apply_action=lambda a: calls.append((a["right"].tolist(), a["left"].tolist())),
+                                  drive=lambda i: calls.append(i))
+        recording = {"action_storage_layout": "right_pose_hand_then_left_pose_hand"}
+        report = {"steps_recorded": 2}
+        scope["run"](recording, {"action": actions}, raw_env, report)
+        self.assertEqual(calls, [(list(range(27)), list(range(27, 54))), 0,
+                                 (list(range(54, 81)), list(range(81, 108))), 1])
+        self.assertEqual(report["task_operator_input"], "recorded_action_for_native_hinge_controller")
+        for layout, invalid in [({}, actions), (recording, actions[:, :53]), (recording, actions * np.nan)]:
+            with self.assertRaisesRegex(ValueError, "FU015"):
+                scope["run"](layout, {"action": invalid}, raw_env, report)
+
     def test_archived_pbr_maps_are_visible_to_collector_suffix_lookup(self):
         input_dir = self.root / "replay_assets/table_material"
         input_dir.mkdir(parents=True)

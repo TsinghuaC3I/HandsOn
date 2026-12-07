@@ -79,7 +79,10 @@ recorded `next_newton_substep_robot_joint_target[i, j]` at each valid physics
 substep `j`. Tasks with a recorded `target_label` pass it to reset so the
 evaluator checks the original goal. The screwdriver handover task also uses
 the recorded operator hand command and live contact to compute the task's
-grasp force during each substep. The measured joint and object states are
+grasp force during each substep. The laptop opening task reads the recorded
+wrist command and live display contact to control the hinge brake and spring.
+Its robot uses the same recorded substep joint targets as the other tasks.
+The measured joint and object states are
 used for comparison throughout the run.
 
 Set up the Linux RTX physics toolchain (Isaac Sim 6.0.1, Newton 1.4.0, Warp
