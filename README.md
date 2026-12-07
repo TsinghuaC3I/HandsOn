@@ -1,4 +1,4 @@
-<p align="left">
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/pics/naturewill-logotype-dark.svg">
     <img src="docs/pics/naturewill-logotype.svg" alt="NatureWill" width="120">
@@ -15,7 +15,7 @@
   </picture>
 </p>
 
-**A Large-Scale Simulation Benchmark for Generalizable Dexterous Manipulation**
+<p align="center"><strong>A Large-Scale Simulation Benchmark for Generalizable Dexterous Manipulation</strong></p>
 
 <p align="center">
   <a href="https://llltttwww.github.io/HandsOn-website/"><img src="docs/pics/badges/project-page.svg" alt="Project Page" height="28"></a>&ensp;
