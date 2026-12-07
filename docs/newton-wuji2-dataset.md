@@ -211,6 +211,20 @@ versions, six additional comparisons repeated the seed sequence used for prior
 scene resets. All six still exceeded trajectory tolerances. These results apply
 to the listed recordings and hardware.
 
+#### Follow-up on the four failures
+
+We repeated the four original episodes using the same acceptance criteria and runtime.
+All 773 transitions executed. All four standard runs still failed strict verification.
+The [follow-up results](newton-wuji2-physics-reports/four-task-follow-up.json)
+include the recording and report hashes and identify which runs changed a diagnostic setting.
+
+| Episode | What the follow-up established |
+| --- | --- |
+| t02, demo 3 | The recorded plug stays fixed relative to the power strip after seating. With native retention, the trajectory stays within tolerance, first success matches at step 438, and the collector writes the plug or cable state 1,088 times. With retention disabled, the first trajectory violation occurs at step 223. The episode finishes with zero writes and no success. |
+| t15, demo 10 | One instrumented run passed all 101 steps, while a repeat failed. With identical candidate contact geometry at step 54, substep 0, two fresh runs each had 80 occupied contact groups and just two registered as active. The runs exported different contacts. Rebuilding the active index and fixing the export produced matching contact lists across all 404 substeps in two fresh runs. Both ran all 101 steps and first exceeded the original tolerance at step 48. |
+| t21, demo 43 | The source session had 55 preceding attempts. The release contains 39 of them and the collection workstation retained 42. The other 13 were abandoned without preserving complete action trajectories. Replaying the immediately preceding operator actions restored first success at step 166. The hammer’s angular-velocity error reached 0.02509 rad/s at step 6, above the 0.005 rad/s limit. |
+| t22, demo 16 | All 330 substeps matched the recorded hand commands, TCP commands, command flags and joint targets. One read-only run matched first success at step 65. Its trajectory had already exceeded tolerance at step 11. The recording reports that GPU determinism was not guaranteed. |
+
 ### Additional physical replay checks
 
 We also ran the public release candidates on RTX 4090s and recorded both

@@ -1,0 +1,1185 @@
+{
+  "tested_public_entry_commit": "45e0d044a8be050e6fb89c1acceeb4d16a3fd9b3",
+  "runtime_bundle_sha256": "86fa5697c81d6d97e2129884507efe92450d626d9e7ea441b6432f4a316503e8",
+  "dataset_revision": "7e19e2675464ebff9742923b20267e5af5ad645e",
+  "selection": "The four failing episodes from the preselected one-public-episode-per-task census. All comparisons within a task use the identical released recording.",
+  "acceptance": "The full recording must execute, reset and trajectory errors must stay within the original tolerances, first success must match, and counted state writes after action start must be zero. Steps and substeps are zero-based.",
+  "controls": "The baseline is the public CLI with the pinned dependencies. Diagnostic controls retain the same recording and criteria. Some runs instrument the native solver or alter a named setting to test a hypothesis.",
+  "original_census": {
+    "tasks": 50,
+    "strictly_passing": 46,
+    "transitions": 12218
+  },
+  "follow_up_baseline": {
+    "tested": 4,
+    "strictly_passing": 0,
+    "transitions": 773
+  },
+  "four_cases": [
+    {
+      "task": "02",
+      "recording_driver": "580.178.04",
+      "task_name": "c10_two_stage_charging",
+      "episode": "c10_two_stage_charging_demo_3_2026-10-23_14-08-56_772403__newton_v1",
+      "recording_sha256": "294ed565fc60f17a535ec140cc005fb6dea5f89ee96ecba62dfed7268b9668ad",
+      "collector_revision": "ddf440294d0dd6a0fa87778708cb06a5b44c6b2c",
+      "baseline": {
+        "method": "Public CLI",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "580.178.04",
+        "steps_executed": 439,
+        "recorded_first_success": 438,
+        "replayed_first_success": 438,
+        "strict_pass": false,
+        "reset_violations": {},
+        "configuration_equal": true,
+        "first_tolerance_violation_step": null,
+        "first_violating_fields": [],
+        "max_substep_body_position_error_m": 0.0,
+        "max_substep_joint_target_error": 0.0,
+        "post_action_state_writes": 1088,
+        "report_sha256": "e00edbf56cfa687a92136148df4d429e3b1fe56424202e90012e8a26f4c7ca9a"
+      },
+      "diagnostic_controls": [
+        {
+          "method": "Disable the seated-connector retention callback only",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.178.04",
+          "steps_executed": 439,
+          "recorded_first_success": 438,
+          "replayed_first_success": null,
+          "strict_pass": false,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": 223,
+          "first_violating_fields": [
+            "newton_robot_joint_position",
+            "newton_robot_joint_velocity",
+            "newton_substep_robot_joint_position",
+            "newton_substep_robot_joint_velocity",
+            "newton_substep_task_rigid_body_state.angular_velocity_rad_s",
+            "newton_substep_task_rigid_body_state.linear_velocity_m_s",
+            "newton_substep_task_rigid_body_state.position_m",
+            "newton_substep_tcp_state.angular_velocity_rad_s",
+            "newton_substep_tcp_state.linear_velocity_m_s",
+            "newton_task_rigid_body_state.angular_velocity_rad_s",
+            "newton_task_rigid_body_state.linear_velocity_m_s",
+            "newton_task_rigid_body_state.position_m",
+            "newton_tcp_state.angular_velocity_rad_s",
+            "newton_tcp_state.linear_velocity_m_s"
+          ],
+          "max_substep_body_position_error_m": 0.020548381099988224,
+          "max_substep_joint_target_error": 0.0,
+          "post_action_state_writes": 0,
+          "report_sha256": "99871ebc05330bd5b48b1abcd7e7281c2fb7eb2b52ab86ef153091a3b595f1ae"
+        },
+        {
+          "method": "Read-only measurement of each native pose correction",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.178.04",
+          "steps_executed": 439,
+          "recorded_first_success": 438,
+          "replayed_first_success": 438,
+          "strict_pass": false,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": null,
+          "first_violating_fields": [],
+          "max_substep_body_position_error_m": 0.0,
+          "max_substep_joint_target_error": 0.0,
+          "post_action_state_writes": 1088,
+          "report_sha256": "48586f67afc884845a5e9077810b79632a5393cf58be76d69a872fb6a21c63c7"
+        }
+      ],
+      "recorded_connectors": [
+        {
+          "child": "c10_charger_plug",
+          "parent": "c10_power_strip",
+          "first_registered_write": {
+            "control_step": 223,
+            "physics_substep": 2,
+            "writer": "_set_body_rigid_grasp_target",
+            "subject": "c10_charger_plug"
+          },
+          "registered_writes": 1078,
+          "before_first_write": {
+            "from_substep": 1087,
+            "through_substep": 1116,
+            "max_position_deviation_m": 0.033933634133344,
+            "max_angle_deviation_rad": 0.14879087837822716
+          },
+          "from_first_write": {
+            "from_substep": 1117,
+            "through_substep": 2194,
+            "max_position_deviation_m": 4.008943601161243e-08,
+            "max_angle_deviation_rad": 1.215107418098686e-07
+          }
+        },
+        {
+          "child": "c10_charging_cable",
+          "parent": "c10_charger_plug",
+          "first_registered_write": {
+            "control_step": 437,
+            "physics_substep": 0,
+            "writer": "_set_body_rigid_grasp_target",
+            "subject": "c10_charging_cable"
+          },
+          "registered_writes": 10,
+          "before_first_write": {
+            "from_substep": 2155,
+            "through_substep": 2184,
+            "max_position_deviation_m": 0.005245042996416896,
+            "max_angle_deviation_rad": 0.0035302014873717577
+          },
+          "from_first_write": {
+            "from_substep": 2185,
+            "through_substep": 2194,
+            "max_position_deviation_m": 2.781809973317466e-08,
+            "max_angle_deviation_rad": 5.530235211768255e-08
+          }
+        }
+      ],
+      "native_pose_corrections": {
+        "c10_charger_plug": {
+          "count": 1078,
+          "max_position_correction_m": 0.0002743958934580792,
+          "max_rotation_correction_rad": 0.0068020847338200515,
+          "position_corrections_larger_than_0_2_mm": 1041
+        },
+        "c10_charging_cable": {
+          "count": 10,
+          "max_position_correction_m": 0.00016526362403370543,
+          "max_rotation_correction_rad": 0.0007091227961713006,
+          "position_corrections_larger_than_0_2_mm": 0
+        }
+      },
+      "historical_constraint_audit": {
+        "collector_matching_source_files": 18,
+        "seated_retention": "The original collector directly projects the seated child to its stored relative frame. The task does not define a two-body solver constraint for the seated connector.",
+        "plug_position_tolerance_m": 0.0002
+      },
+      "native_corrections_sha256": "095ca41ab750d94e55513647856af85d9a88d5d2da679fb40db9fdf6930355df",
+      "finding": "The historical collector detects stable seating from the simulated connector poses, then directly sets the seated plug and cable root transforms and velocities every physics substep. The untouched recording exhibits fixed parent-relative transforms over those same intervals. With the historical callback, the physical trajectory is within tolerance and the first success step matches in this run, with 1,088 registered post-action writes. Without the callback, the first out-of-tolerance step is the frame where retention begins and the task misses success."
+    },
+    {
+      "task": "15",
+      "recording_driver": "580.173.02",
+      "task_name": "b320_dual_drawer_synchronized_open",
+      "episode": "b320_dual_drawer_synchronized_open_demo_10_2026-10-08_17-33-40_891756__newton_v1",
+      "recording_sha256": "a97c740793963e72a7e5209d3f2d5add555a213e0bfa02880f708a80b4f5f0fc",
+      "collector_revision": "fa9c9275813163e745d215cf1da2e5e9627d5b98",
+      "baseline": {
+        "method": "Public CLI",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "580.178.04",
+        "steps_executed": 101,
+        "recorded_first_success": 100,
+        "replayed_first_success": 100,
+        "strict_pass": false,
+        "reset_violations": {},
+        "configuration_equal": true,
+        "first_tolerance_violation_step": 97,
+        "first_violating_fields": [
+          "bc017_contact_state",
+          "bc017_drawer_state",
+          "newton_robot_joint_effort",
+          "newton_robot_joint_position",
+          "newton_robot_joint_velocity",
+          "newton_substep_robot_joint_effort",
+          "newton_substep_robot_joint_position",
+          "newton_substep_robot_joint_velocity",
+          "newton_substep_task_articulation_dof_position",
+          "newton_substep_task_articulation_dof_velocity",
+          "newton_substep_tcp_state.position_m",
+          "newton_task_articulation_dof_position",
+          "newton_task_articulation_dof_velocity",
+          "newton_tcp_state.position_m"
+        ],
+        "max_substep_body_position_error_m": 0.0,
+        "max_substep_joint_target_error": 0.0,
+        "post_action_state_writes": 0,
+        "report_sha256": "aec32f55d5d97f65b53e390183a90e555f02b0114b16ca2e698042afb8d1f6c8"
+      },
+      "diagnostic_controls": [
+        {
+          "method": "Read-only state trace",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.178.04",
+          "steps_executed": 101,
+          "recorded_first_success": 100,
+          "replayed_first_success": null,
+          "strict_pass": false,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": 73,
+          "first_violating_fields": [
+            "bc017_contact_state",
+            "bc017_drawer_state",
+            "newton_robot_joint_effort",
+            "newton_robot_joint_position",
+            "newton_robot_joint_velocity",
+            "newton_substep_robot_joint_effort",
+            "newton_substep_robot_joint_position",
+            "newton_substep_robot_joint_velocity",
+            "newton_substep_task_articulation_dof_position",
+            "newton_substep_task_articulation_dof_velocity",
+            "newton_substep_tcp_state.position_m",
+            "newton_substep_tcp_state.quaternion_angle_rad",
+            "newton_task_articulation_dof_position",
+            "newton_task_articulation_dof_velocity",
+            "newton_tcp_state.position_m",
+            "newton_tcp_state.quaternion_angle_rad"
+          ],
+          "max_substep_body_position_error_m": 0.0,
+          "max_substep_joint_target_error": 0.0,
+          "post_action_state_writes": 0,
+          "report_sha256": "4bfda5429825c50c589da6584399cb23678294cf1bd346959897e2d2c8cce88b"
+        },
+        {
+          "method": "Read-only contact rows, fresh process A",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.178.04",
+          "steps_executed": 101,
+          "recorded_first_success": 100,
+          "replayed_first_success": 100,
+          "strict_pass": false,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": 55,
+          "first_violating_fields": [
+            "bc017_contact_state",
+            "bc017_drawer_state",
+            "newton_robot_joint_effort",
+            "newton_robot_joint_position",
+            "newton_robot_joint_velocity",
+            "newton_substep_robot_joint_effort",
+            "newton_substep_robot_joint_position",
+            "newton_substep_robot_joint_velocity",
+            "newton_substep_task_articulation_dof_velocity",
+            "newton_substep_tcp_state.position_m",
+            "newton_substep_tcp_state.quaternion_angle_rad",
+            "newton_tcp_state.position_m"
+          ],
+          "max_substep_body_position_error_m": 0.0,
+          "max_substep_joint_target_error": 0.0,
+          "post_action_state_writes": 0,
+          "report_sha256": "27229dd8711162a969dc064735c343b7f585db6835edfd68960aa21995fb55c1"
+        },
+        {
+          "method": "Read-only contact rows, fresh process B",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.178.04",
+          "steps_executed": 101,
+          "recorded_first_success": 100,
+          "replayed_first_success": 100,
+          "strict_pass": false,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": 91,
+          "first_violating_fields": [
+            "bc017_contact_state",
+            "bc017_drawer_state",
+            "newton_robot_joint_effort",
+            "newton_robot_joint_position",
+            "newton_robot_joint_velocity",
+            "newton_substep_robot_joint_effort",
+            "newton_substep_robot_joint_position",
+            "newton_substep_robot_joint_velocity",
+            "newton_substep_task_articulation_dof_position",
+            "newton_substep_task_articulation_dof_velocity",
+            "newton_substep_tcp_state.position_m",
+            "newton_substep_tcp_state.quaternion_angle_rad",
+            "newton_task_articulation_dof_position",
+            "newton_task_articulation_dof_velocity",
+            "newton_tcp_state.position_m",
+            "newton_tcp_state.quaternion_angle_rad"
+          ],
+          "max_substep_body_position_error_m": 0.0,
+          "max_substep_joint_target_error": 0.0,
+          "post_action_state_writes": 0,
+          "report_sha256": "cd44e1387d25563e1f2e972245e234d7c103df02eb0c48eab8d70f319544cbd1"
+        },
+        {
+          "method": "Original operator actions through the collector policy wrapper",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.178.04",
+          "steps_executed": 101,
+          "recorded_first_success": 100,
+          "replayed_first_success": 100,
+          "strict_pass": false,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": 2,
+          "first_violating_fields": [
+            "newton_robot_joint_target",
+            "newton_substep_robot_joint_target"
+          ],
+          "max_substep_body_position_error_m": 0.0,
+          "max_substep_joint_target_error": 0.0007476061582565308,
+          "post_action_state_writes": 0,
+          "report_sha256": "d90a2abe33e5f5a1f47589c7cb1703bb9b69e65e1ea5d2e55811c3fe84016e01"
+        },
+        {
+          "method": "Read-only reducer capture, fresh process A",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.178.04",
+          "steps_executed": 101,
+          "recorded_first_success": 100,
+          "replayed_first_success": null,
+          "strict_pass": false,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": 54,
+          "first_violating_fields": [
+            "bc017_contact_state",
+            "bc017_drawer_state",
+            "newton_robot_joint_position",
+            "newton_robot_joint_velocity",
+            "newton_substep_robot_joint_position",
+            "newton_substep_robot_joint_velocity",
+            "newton_substep_task_articulation_dof_position",
+            "newton_substep_task_articulation_dof_velocity",
+            "newton_substep_tcp_state.position_m",
+            "newton_task_articulation_dof_position",
+            "newton_task_articulation_dof_velocity",
+            "newton_tcp_state.position_m"
+          ],
+          "max_substep_body_position_error_m": 0.0,
+          "max_substep_joint_target_error": 0.0,
+          "post_action_state_writes": 0,
+          "report_sha256": "d93629aceadc327316711317421c3a8fc3b064fa3bcefd2cff6d5d6034738987"
+        },
+        {
+          "method": "Read-only reducer capture, fresh process B",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.178.04",
+          "steps_executed": 101,
+          "recorded_first_success": 100,
+          "replayed_first_success": 100,
+          "strict_pass": true,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": null,
+          "first_violating_fields": [],
+          "max_substep_body_position_error_m": 0.0,
+          "max_substep_joint_target_error": 0.0,
+          "post_action_state_writes": 0,
+          "report_sha256": "725167f7d052f7263ad9d59da8cb2f8ec3156f67c00626389f4411b7026ba24e"
+        },
+        {
+          "method": "Read-only occupied and active contact bins, fresh process C",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.178.04",
+          "steps_executed": 101,
+          "recorded_first_success": 100,
+          "replayed_first_success": null,
+          "strict_pass": false,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": 58,
+          "first_violating_fields": [
+            "bc017_contact_state",
+            "bc017_drawer_state",
+            "newton_robot_joint_effort",
+            "newton_robot_joint_position",
+            "newton_robot_joint_velocity",
+            "newton_substep_robot_joint_effort",
+            "newton_substep_robot_joint_position",
+            "newton_substep_robot_joint_velocity"
+          ],
+          "max_substep_body_position_error_m": 0.0,
+          "max_substep_joint_target_error": 0.0,
+          "post_action_state_writes": 0,
+          "report_sha256": "e9e80e6481d3aea3d7b5073df39eabdc8c28c4283bfe2e0771f80517b9eea044"
+        },
+        {
+          "method": "Read-only occupied and active contact bins, fresh process D",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.178.04",
+          "steps_executed": 101,
+          "recorded_first_success": 100,
+          "replayed_first_success": null,
+          "strict_pass": false,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": 58,
+          "first_violating_fields": [
+            "bc017_contact_state",
+            "bc017_drawer_state",
+            "newton_robot_joint_effort",
+            "newton_robot_joint_position",
+            "newton_robot_joint_velocity",
+            "newton_substep_robot_joint_effort",
+            "newton_substep_robot_joint_position",
+            "newton_substep_robot_joint_velocity"
+          ],
+          "max_substep_body_position_error_m": 0.0,
+          "max_substep_joint_target_error": 0.0,
+          "post_action_state_writes": 0,
+          "report_sha256": "893e8ce79130d7ab786138df16de8440aa830bfa18ca48b0f6fc267a7fd7aaf6"
+        },
+        {
+          "method": "Fully clear the native contact reducer scratch table before each collision, trial A",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.196.07",
+          "steps_executed": 101,
+          "recorded_first_success": 100,
+          "replayed_first_success": 100,
+          "strict_pass": false,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": 52,
+          "first_violating_fields": [
+            "bc017_contact_state",
+            "bc017_drawer_state",
+            "newton_robot_joint_effort",
+            "newton_robot_joint_position",
+            "newton_robot_joint_velocity",
+            "newton_substep_robot_joint_effort",
+            "newton_substep_robot_joint_position",
+            "newton_substep_robot_joint_velocity",
+            "newton_substep_tcp_state.quaternion_angle_rad",
+            "newton_tcp_state.quaternion_angle_rad"
+          ],
+          "max_substep_body_position_error_m": 0.0,
+          "max_substep_joint_target_error": 0.0,
+          "post_action_state_writes": 0,
+          "report_sha256": "426477b134311bde905f2dd1dbbc4d2b5bdc1725933966329a7f41b9490c7a25"
+        },
+        {
+          "method": "Fully clear the native contact reducer scratch table before each collision, trial B",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.196.07",
+          "steps_executed": 101,
+          "recorded_first_success": 100,
+          "replayed_first_success": 100,
+          "strict_pass": false,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": 52,
+          "first_violating_fields": [
+            "bc017_contact_state",
+            "bc017_drawer_state",
+            "newton_robot_joint_effort",
+            "newton_robot_joint_position",
+            "newton_robot_joint_velocity",
+            "newton_substep_robot_joint_effort",
+            "newton_substep_robot_joint_position",
+            "newton_substep_robot_joint_velocity",
+            "newton_substep_tcp_state.quaternion_angle_rad",
+            "newton_tcp_state.quaternion_angle_rad"
+          ],
+          "max_substep_body_position_error_m": 0.0,
+          "max_substep_joint_target_error": 0.0,
+          "post_action_state_writes": 0,
+          "report_sha256": "a9e1936e3791c41801b0cd9e096ce8c10987769a04ee7c40f826221b28d9bc2c"
+        },
+        {
+          "method": "Registration and export use single-pass atomics, with both scene builds instrumented, trial A",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.196.07",
+          "steps_executed": 101,
+          "recorded_first_success": 100,
+          "replayed_first_success": null,
+          "strict_pass": false,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": 48,
+          "first_violating_fields": [
+            "bc017_contact_state",
+            "bc017_drawer_state",
+            "newton_robot_joint_effort",
+            "newton_robot_joint_position",
+            "newton_robot_joint_velocity",
+            "newton_substep_robot_joint_effort",
+            "newton_substep_robot_joint_position",
+            "newton_substep_robot_joint_velocity",
+            "newton_substep_task_articulation_dof_position",
+            "newton_substep_task_articulation_dof_velocity",
+            "newton_substep_tcp_state.position_m",
+            "newton_substep_tcp_state.quaternion_angle_rad",
+            "newton_task_articulation_dof_position",
+            "newton_task_articulation_dof_velocity",
+            "newton_tcp_state.position_m"
+          ],
+          "max_substep_body_position_error_m": 0.0,
+          "max_substep_joint_target_error": 0.0,
+          "post_action_state_writes": 0,
+          "report_sha256": "45d88f0eea781974d589fd2cae3a72e26150be52e723f50a9145bb4291de1ed8"
+        },
+        {
+          "method": "Registration and export use single-pass atomics, with both scene builds instrumented, trial B",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.196.07",
+          "steps_executed": 101,
+          "recorded_first_success": 100,
+          "replayed_first_success": null,
+          "strict_pass": false,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": 48,
+          "first_violating_fields": [
+            "bc017_contact_state",
+            "bc017_drawer_state",
+            "newton_robot_joint_effort",
+            "newton_robot_joint_position",
+            "newton_robot_joint_velocity",
+            "newton_substep_robot_joint_effort",
+            "newton_substep_robot_joint_position",
+            "newton_substep_robot_joint_velocity",
+            "newton_substep_task_articulation_dof_position",
+            "newton_substep_task_articulation_dof_velocity",
+            "newton_substep_tcp_state.position_m",
+            "newton_substep_tcp_state.quaternion_angle_rad",
+            "newton_task_articulation_dof_position",
+            "newton_task_articulation_dof_velocity",
+            "newton_tcp_state.position_m"
+          ],
+          "max_substep_body_position_error_m": 0.0,
+          "max_substep_joint_target_error": 0.0,
+          "post_action_state_writes": 0,
+          "report_sha256": "920b47227a9844c4e3f6199cabb7a1e2816f382afba797e68f7a5978e5ec5ec4"
+        },
+        {
+          "method": "Rebuild the contact index from occupied groups and use a single-pass export in both scene builds, trial C",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.178.04",
+          "steps_executed": 101,
+          "recorded_first_success": 100,
+          "replayed_first_success": null,
+          "strict_pass": false,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": 48,
+          "first_violating_fields": [
+            "bc017_contact_state",
+            "bc017_drawer_state",
+            "newton_robot_joint_effort",
+            "newton_robot_joint_position",
+            "newton_robot_joint_velocity",
+            "newton_substep_robot_joint_effort",
+            "newton_substep_robot_joint_position",
+            "newton_substep_robot_joint_velocity",
+            "newton_substep_task_articulation_dof_position",
+            "newton_substep_task_articulation_dof_velocity",
+            "newton_substep_tcp_state.position_m",
+            "newton_substep_tcp_state.quaternion_angle_rad",
+            "newton_task_articulation_dof_position",
+            "newton_task_articulation_dof_velocity",
+            "newton_tcp_state.position_m"
+          ],
+          "max_substep_body_position_error_m": 0.0,
+          "max_substep_joint_target_error": 0.0,
+          "post_action_state_writes": 0,
+          "report_sha256": "4ec34d968b10f86aaf4552f25c0fb1997142c5eb0ef25b26746db9f2c104ab24"
+        },
+        {
+          "method": "Rebuild the contact index from occupied groups and use a single-pass export in both scene builds, trial D",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.178.04",
+          "steps_executed": 101,
+          "recorded_first_success": 100,
+          "replayed_first_success": null,
+          "strict_pass": false,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": 48,
+          "first_violating_fields": [
+            "bc017_contact_state",
+            "bc017_drawer_state",
+            "newton_robot_joint_effort",
+            "newton_robot_joint_position",
+            "newton_robot_joint_velocity",
+            "newton_substep_robot_joint_effort",
+            "newton_substep_robot_joint_position",
+            "newton_substep_robot_joint_velocity",
+            "newton_substep_task_articulation_dof_position",
+            "newton_substep_task_articulation_dof_velocity",
+            "newton_substep_tcp_state.position_m",
+            "newton_substep_tcp_state.quaternion_angle_rad",
+            "newton_task_articulation_dof_position",
+            "newton_task_articulation_dof_velocity",
+            "newton_tcp_state.position_m"
+          ],
+          "max_substep_body_position_error_m": 0.0,
+          "max_substep_joint_target_error": 0.0,
+          "post_action_state_writes": 0,
+          "report_sha256": "a21a65d365d0911eba08ab1cc16118866b7a2a5f5e9a08bd658582101801db66"
+        }
+      ],
+      "first_contact_set_difference_between_two_replays": {
+        "step": 53,
+        "substep": 3,
+        "a_contacts": 227,
+        "b_contacts": 228,
+        "same_multiset": false,
+        "same_order": false
+      },
+      "native_contact_pair": [
+        {
+          "shape_index": 145,
+          "shape_name": "/World/Task/B320Benchmark/bc017_wooden_drawer/bc017_right_middle_drawer_link/source_exact_mesh_colliders/metal_office_desk_drawer_02_drawer_body_welded_sdf",
+          "body_index": 6,
+          "body_name": "/World/Task/B320Benchmark/bc017_wooden_drawer/bc017_right_middle_drawer_link"
+        },
+        {
+          "shape_index": 155,
+          "shape_name": "/World/DexJoCoRobots/RightRobot/Geometry/base_right/link0_right/link1_right/link2_right/link3_right/link4_right/link5_right/link6_right/link7_right/attachment_right/right_hand_mount/right_palm_link/right_wuji2_wrist_link/right_finger1_link1/right_finger1_link2/right_finger1_link3/right_finger1_link4/right_finger1_tip_link_col2/right_finger1_tip_link_vis",
+          "body_index": 23,
+          "body_name": "/World/DexJoCoRobots/RightRobot/Geometry/base_right/link0_right/link1_right/link2_right/link3_right/link4_right/link5_right/link6_right/link7_right/attachment_right/right_hand_mount/right_palm_link/right_wuji2_wrist_link/right_finger1_link1/right_finger1_link2/right_finger1_link3/right_finger1_link4"
+        }
+      ],
+      "collector_collision_pipeline": {
+        "deterministic": true,
+        "reduce_contacts": true,
+        "broad_phase_mode": "explicit",
+        "rigid_contact_max": 17005,
+        "shape_pairs_max": 18765
+      },
+      "independent_model_build_comparison": {
+        "independent_build_equal": {
+          "labels": true,
+          "body_labels": true,
+          "shape_body": true,
+          "pipeline": true,
+          "narrow_phase": true,
+          "array_hashes": true,
+          "meshes": true
+        },
+        "mesh_sources": 343,
+        "different_mesh_shape_indices": [],
+        "different_arrays": []
+      },
+      "cross_process_reducer_readback": {
+        "sampled_substeps_per_run": 212,
+        "occupied_active_count_mismatches": [
+          212,
+          212
+        ],
+        "control_step_and_substep": [
+          54,
+          0
+        ],
+        "compared_candidate_bytes_and_ids_equal": {
+          "145/155": true,
+          "141/161": true,
+          "137/208": true
+        },
+        "compared_geometry_equal": true,
+        "results": [
+          {
+            "mujoco_count": 230,
+            "candidate_count": 72,
+            "occupied": 80,
+            "reported_active": 2,
+            "observed_active_bins": [
+              {
+                "shape_ids_and_bin": [
+                  137,
+                  208,
+                  11
+                ],
+                "physical_slot": 74476,
+                "multiplicity": 1,
+                "winners": [
+                  11
+                ]
+              }
+            ]
+          },
+          {
+            "mujoco_count": 229,
+            "candidate_count": 72,
+            "occupied": 80,
+            "reported_active": 2,
+            "observed_active_bins": [
+              {
+                "shape_ids_and_bin": [
+                  145,
+                  155,
+                  7
+                ],
+                "physical_slot": 66029,
+                "multiplicity": 1,
+                "winners": [
+                  63
+                ]
+              }
+            ]
+          }
+        ],
+        "contact_capture_sha256": [
+          "082eb31b2f9d8ba1bb7f4aad5cb2d06a79f4f32559b82964297b33992b8d722b",
+          "00cdc20deceeb786dcdf33e424783acb383b65ffc88760835b8a1b224cce0093"
+        ]
+      },
+      "contact_trace_report_sha256": [
+        "e9babcb04921eb62b4a43a4360e83dc3172a16bf7c665cbeffe4dbc1ce8e4919",
+        "6c3699ea899c515a67e3565e56a6352cb9f3309ff1324e1aba58afbc6ccfa978"
+      ],
+      "registration_kernel_audit": {
+        "packages": {
+          "newton": "1.4.0",
+          "warp-lang": "1.15.0"
+        },
+        "recorded_warp_mode": "gpu_to_gpu",
+        "replay_kernel_sha256": {
+          "reducer_cuda": "571a32aaf35469df3bd866f6b482b4aefd9c2e95e9757177bef2a7c7654c1d7c",
+          "export_cuda": "f6e24855c303db4f7829af36f767fbe337d5c928b817f4fb862c3bc5d2dbf19e",
+          "hashtable": "ec985068b762b0faf0a67956dd4116752747ed37a199acd80d267729ac6ab048",
+          "reducer": "c8a6d0709f34abffc04b391bb3b03ed50d081e2069b45320212cba4ed90f3b6d",
+          "warp_launch": "7d5848659b1e3463522249ee366c1bfb90ea922c7fff9bc9e837f7be7797a967",
+          "counter_native": "d7e34dd1606d816e54bbca9ed11459e6c5696c9bba31f47aa6fff8ea2d9f6c3e"
+        },
+        "note": "In the current CUDA kernel, key insertion performs a native atomic compare-and-swap. Warp expands the active-index append into a separate count and write pass. An already inserted key skips the append on the second pass. The replay traces confirm missing and duplicate active indices. The recording includes package versions but no historical binary or per-substep list of retained contacts."
+      },
+      "archived_contact_fields": {
+        "total": 157,
+        "contact_fields": [
+          "data/bc017_contact_state",
+          "data/newton_hand_peg_contact_count",
+          "data/newton_hand_peg_contact_valid",
+          "data/newton_substep_hand_peg_contact_count",
+          "data/newton_substep_hand_peg_contact_valid",
+          "data/next_bc017_contact_state",
+          "data/next_newton_hand_peg_contact_count",
+          "data/next_newton_hand_peg_contact_valid",
+          "data/next_newton_substep_hand_peg_contact_count",
+          "data/next_newton_substep_hand_peg_contact_valid"
+        ]
+      },
+      "corrected_contact_registration": {
+        "implementation": "Diagnostic GPU prefix scan enumerates every occupied group from its key. Export reserves a single solver row per selected contact.",
+        "results": [
+          {
+            "sampled_substeps": 212,
+            "occupied_mismatches": 0,
+            "duplicate_substeps": 0,
+            "max_occupied": 116,
+            "first_error": 48,
+            "max_drawer_dof_position_error": 0.19913442145571025
+          },
+          {
+            "sampled_substeps": 212,
+            "occupied_mismatches": 0,
+            "duplicate_substeps": 0,
+            "max_occupied": 116,
+            "first_error": 48,
+            "max_drawer_dof_position_error": 0.19913442145571025
+          }
+        ],
+        "recording_changed": false,
+        "substeps_compared_between_trials": 404,
+        "matching_ordered_solver_contact_lists": 404,
+        "captures_sha256": [
+          "5605cf6ef44af329537bc6ab886387626827bcdd394ceaee516f453d108a2ad5",
+          "49a574fc8d2bf92dc9f143823a841fa01eb62774a8ffeaab92f3beefb7d4e379"
+        ]
+      },
+      "incomplete_registration_only_controls": [
+        {
+          "method": "Adjust registration only, trial A",
+          "error": "Newton contact references an invalid shape id: shape0=-1, shape1=-1, shape_count=398",
+          "report_sha256": "c065d95b2b9595a0ab5211d23591e58c359274fcc477f8f02b4975f22a0cc917"
+        },
+        {
+          "method": "Adjust registration only, trial B",
+          "error": "Newton contact references an invalid shape id: shape0=-1, shape1=-1, shape_count=398",
+          "report_sha256": "010ab5bfacb2504e5eaa8a657b4701ed479120f82325eb66b93bb4bc4e89f812"
+        }
+      ],
+      "finding": "Fresh replays with identical controls diverged while registering and exporting mesh contacts. One instrumented run passed the unchanged strict check while another under the same settings failed. The missing active contact groups explain differing manifolds on the same GPU. Two independent runs with single-pass registration and export agreed in all reported maximum errors, first exceeded the original tolerances at step 48, and finished 101 steps without reaching success. The release does not contain the retained contact manifold from the recording."
+    },
+    {
+      "task": "21",
+      "recording_driver": "580.159.03",
+      "task_name": "d03_bimanual_handoff_to_box",
+      "episode": "d03_bimanual_handoff_to_box_demo_43_2026-09-22_23-21-49_721510__newton_v1",
+      "recording_sha256": "e36e8aec087d6feca3dd5df8b49bbef94e5b52b7febb67d916a98841f9123acc",
+      "collector_revision": "6cb623861b9869c3f40f498c5f85a3e158d7bcba",
+      "baseline": {
+        "method": "Public CLI",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "580.196.07",
+        "steps_executed": 167,
+        "recorded_first_success": 166,
+        "replayed_first_success": null,
+        "strict_pass": false,
+        "reset_violations": {},
+        "configuration_equal": true,
+        "first_tolerance_violation_step": 10,
+        "first_violating_fields": [
+          "newton_substep_task_rigid_body_state.angular_velocity_rad_s",
+          "newton_task_rigid_body_state.angular_velocity_rad_s"
+        ],
+        "max_substep_body_position_error_m": 0.04916360896302934,
+        "max_substep_joint_target_error": 0.0,
+        "post_action_state_writes": 0,
+        "report_sha256": "01772acee883ba03f486cc85a681cb91ee15b7bc3fe7ac35028c81c9515975f4"
+      },
+      "diagnostic_controls": [
+        {
+          "method": "55 preceding seeded resets plus the recorded drives of the immediately preceding public episode",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.196.07",
+          "steps_executed": 167,
+          "recorded_first_success": 166,
+          "replayed_first_success": null,
+          "strict_pass": false,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": 10,
+          "first_violating_fields": [
+            "newton_substep_task_rigid_body_state.angular_velocity_rad_s",
+            "newton_task_rigid_body_state.angular_velocity_rad_s"
+          ],
+          "max_substep_body_position_error_m": 0.025860472929716438,
+          "max_substep_joint_target_error": 0.0,
+          "post_action_state_writes": 0,
+          "report_sha256": "2b9e57db94509b3e16dcad565711683c12a91f2277a0428e39c7debec5d613f2"
+        },
+        {
+          "method": "55 preceding seeded resets plus the recorded drives of the last three public predecessors",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.196.07",
+          "steps_executed": 167,
+          "recorded_first_success": 166,
+          "replayed_first_success": null,
+          "strict_pass": false,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": 6,
+          "first_violating_fields": [
+            "newton_substep_task_rigid_body_state.angular_velocity_rad_s"
+          ],
+          "max_substep_body_position_error_m": 0.05286625246634016,
+          "max_substep_joint_target_error": 0.0,
+          "post_action_state_writes": 0,
+          "report_sha256": "3b22038b04d6dbd4d75edd1349bfcf609ad7968c3c1a1cd8cbc28526f6875e10"
+        },
+        {
+          "method": "55 preceding seeded resets plus the immediately preceding public operator actions through the original collector",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.196.07",
+          "steps_executed": 167,
+          "recorded_first_success": 166,
+          "replayed_first_success": 166,
+          "strict_pass": false,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": 6,
+          "first_violating_fields": [
+            "newton_substep_task_rigid_body_state.angular_velocity_rad_s"
+          ],
+          "max_substep_body_position_error_m": 0.00014778774250636572,
+          "max_substep_joint_target_error": 0.0,
+          "post_action_state_writes": 0,
+          "report_sha256": "c61e1a5ed329ecf1514fb8749bef4842c00549de71088e9a1ec56d63631eca82"
+        },
+        {
+          "method": "Read-only collision route trace throughout the episode",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.196.07",
+          "steps_executed": 167,
+          "recorded_first_success": 166,
+          "replayed_first_success": null,
+          "strict_pass": false,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": 10,
+          "first_violating_fields": [
+            "newton_substep_task_rigid_body_state.angular_velocity_rad_s",
+            "newton_task_rigid_body_state.angular_velocity_rad_s"
+          ],
+          "max_substep_body_position_error_m": 0.04916360896302934,
+          "max_substep_joint_target_error": 0.0,
+          "post_action_state_writes": 0,
+          "report_sha256": "d90f7d9432115a9cfb121a113775ae69899d6066e03d82989db246472d3aa5fc"
+        }
+      ],
+      "source_session": {
+        "original_reset_ordinal": 55,
+        "preceding_attempts": 55,
+        "published_prior_recordings": 39,
+        "prior_recordings_retained_on_source": 42,
+        "abandoned_prior_attempts": 13,
+        "missing_actions_for_ordinals": [
+          0,
+          1,
+          5,
+          8,
+          14,
+          15,
+          19,
+          21,
+          29,
+          32,
+          45,
+          46,
+          51
+        ],
+        "source_driver": "580.159.03",
+        "current_driver_on_original_card": "580.196.07",
+        "session_log_sha256": "2858dd2a32945df140f7b1e897b7587a1ea3c581851852bffbd723fff519707a"
+      },
+      "deferred_worker": {
+        "worker_log_sha256": "4c8bc521a6189964adc11b2dac67a02bb5b563c7d17e6229cdb8b64b9e00e3b9",
+        "last_reported_camera_frame": [
+          "3",
+          "218"
+        ],
+        "target_status": "stopped",
+        "target_operator_stopped": true,
+        "target_attempt_consumed": false,
+        "input_kind": "canonical camera rendering"
+      },
+      "findings_by_prefix": [
+        {
+          "test": "drives54",
+          "first_violating_control_step": 10,
+          "body_with_largest_angular_velocity_difference_at_this_control_step": "d03_hammer",
+          "substep": 3,
+          "angular_velocity_error_rad_s": 0.022188111368949825,
+          "tolerance_rad_s": 0.005,
+          "max_control_step_end_body_position_error_m": 0.025774516098326348
+        },
+        {
+          "test": "drives52-54",
+          "first_violating_control_step": 6,
+          "body_with_largest_angular_velocity_difference_at_this_control_step": "d03_hammer",
+          "substep": 2,
+          "angular_velocity_error_rad_s": 0.02511033037215934,
+          "tolerance_rad_s": 0.005,
+          "max_control_step_end_body_position_error_m": 0.04978612765480537
+        },
+        {
+          "test": "native54",
+          "first_violating_control_step": 6,
+          "body_with_largest_angular_velocity_difference_at_this_control_step": "d03_hammer",
+          "substep": 2,
+          "angular_velocity_error_rad_s": 0.025086002691355927,
+          "tolerance_rad_s": 0.005,
+          "max_control_step_end_body_position_error_m": 2.0112063645440534e-05
+        }
+      ],
+      "runtime_collision_route": {
+        "observed_physics_substeps": 668,
+        "min_native_contacts_per_substep": 36,
+        "max_native_contacts_per_substep": 72,
+        "trace_sha256": "b1ce07968583961f0b91d0689a30bc622b64392be9318900ffbd9196254850e9",
+        "mesh_colliders": 0,
+        "true_mesh_reducer_allocated": false,
+        "solid_target_shape_types": [
+          "CONVEX_MESH"
+        ],
+        "solid_hammer_shape_types": [
+          "BOX",
+          "BOX"
+        ]
+      },
+      "finding": "The collector reused its solver across soft resets without storing a solver checkpoint. Prior actions change both the physical trajectory and the success outcome. Replaying the preceding episode's operator actions restored success at the exact frame, but the hammer angular-velocity error crossed the original tolerance at step 6. The historical session log identifies 13 preceding abandoned attempts without complete actions. The available evidence does not uniquely identify the remaining solver-state or numerical difference."
+    },
+    {
+      "task": "22",
+      "recording_driver": "580.178.04",
+      "task_name": "b320_as019_screwdriver_safe_orientation_handover",
+      "episode": "b320_as019_screwdriver_safe_orientation_handover_demo_16_2026-10-16_14-05-36_497537__newton_v1",
+      "recording_sha256": "93794cfdd5a57fdbbfea695f4944e8a82888bb8699c4c1176133e98ea52e1c4e",
+      "collector_revision": "bee46caeececf9854739bff223a319e6e7ad5b6f",
+      "baseline": {
+        "method": "Public CLI",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "580.178.04",
+        "steps_executed": 66,
+        "recorded_first_success": 65,
+        "replayed_first_success": null,
+        "strict_pass": false,
+        "reset_violations": {},
+        "configuration_equal": true,
+        "first_tolerance_violation_step": 28,
+        "first_violating_fields": [
+          "newton_robot_joint_position",
+          "newton_robot_joint_velocity",
+          "newton_substep_robot_joint_position",
+          "newton_substep_robot_joint_velocity",
+          "newton_substep_task_rigid_body_state.angular_velocity_rad_s",
+          "newton_substep_task_rigid_body_state.linear_velocity_m_s",
+          "newton_substep_tcp_state.angular_velocity_rad_s",
+          "newton_substep_tcp_state.linear_velocity_m_s",
+          "newton_task_rigid_body_state.angular_velocity_rad_s",
+          "newton_task_rigid_body_state.linear_velocity_m_s",
+          "newton_tcp_state.angular_velocity_rad_s",
+          "newton_tcp_state.linear_velocity_m_s"
+        ],
+        "max_substep_body_position_error_m": 0.03873768257174055,
+        "max_substep_joint_target_error": 0.0,
+        "post_action_state_writes": 0,
+        "report_sha256": "8478355e8bce18d356d4335424dae5c4fef7d24677e24ba977d12e96bd483428"
+      },
+      "diagnostic_controls": [
+        {
+          "method": "Read-only substep trace",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.178.04",
+          "steps_executed": 66,
+          "recorded_first_success": 65,
+          "replayed_first_success": null,
+          "strict_pass": false,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": 11,
+          "first_violating_fields": [
+            "newton_substep_robot_joint_velocity",
+            "newton_substep_tcp_state.angular_velocity_rad_s"
+          ],
+          "max_substep_body_position_error_m": 0.012071877603564537,
+          "max_substep_joint_target_error": 0.0,
+          "post_action_state_writes": 0,
+          "report_sha256": "ccad4dd8fa96589fda2dc176345ce52fb68513a5299c42c463da17d0322f0eba"
+        },
+        {
+          "method": "Diagnostic with one target flush per substep",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.178.04",
+          "steps_executed": 66,
+          "recorded_first_success": 65,
+          "replayed_first_success": null,
+          "strict_pass": false,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": 11,
+          "first_violating_fields": [
+            "newton_substep_robot_joint_velocity",
+            "newton_substep_tcp_state.angular_velocity_rad_s"
+          ],
+          "max_substep_body_position_error_m": 0.03873964902215321,
+          "max_substep_joint_target_error": 0.0,
+          "post_action_state_writes": 0,
+          "report_sha256": "39899cfaa5fe95721671c592d03e031628a5bcf788d6a761fa51c22e2c680774"
+        },
+        {
+          "method": "Read-only landing and support metrics",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.178.04",
+          "steps_executed": 66,
+          "recorded_first_success": 65,
+          "replayed_first_success": 65,
+          "strict_pass": false,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": 11,
+          "first_violating_fields": [
+            "newton_substep_robot_joint_velocity",
+            "newton_substep_tcp_state.angular_velocity_rad_s"
+          ],
+          "max_substep_body_position_error_m": 0.03724882012526441,
+          "max_substep_joint_target_error": 0.0,
+          "post_action_state_writes": 0,
+          "report_sha256": "59d94e2980da03b1bd19b1f3a160b5d96e00977440ea29b7e8f3d231d5b269d2"
+        },
+        {
+          "method": "Read-only commands and per-substep contact counts",
+          "gpu": "NVIDIA GeForce RTX 4090",
+          "driver": "580.178.04",
+          "steps_executed": 66,
+          "recorded_first_success": 65,
+          "replayed_first_success": null,
+          "strict_pass": false,
+          "reset_violations": {},
+          "configuration_equal": true,
+          "first_tolerance_violation_step": 11,
+          "first_violating_fields": [
+            "newton_substep_robot_joint_velocity",
+            "newton_substep_tcp_state.angular_velocity_rad_s"
+          ],
+          "max_substep_body_position_error_m": 0.014490694937270595,
+          "max_substep_joint_target_error": 0.0,
+          "post_action_state_writes": 0,
+          "report_sha256": "240a84f63a023f3bb13decadb3b5074a864388904cb8a7d27fe6fffcdcf57edf"
+        }
+      ],
+      "recorded_stage_transitions": [
+        [
+          0,
+          0
+        ],
+        [
+          7,
+          1
+        ],
+        [
+          40,
+          2
+        ],
+        [
+          65,
+          5
+        ]
+      ],
+      "recorded_warp_deterministic_mode": "not_guaranteed",
+      "recorded_command_and_contact_checks": {
+        "newton_substep_command_hand": {
+          "max_abs_error": 0.0,
+          "first_difference": null
+        },
+        "newton_substep_command_tcp_pose": {
+          "max_abs_error": 0.0,
+          "first_difference": null
+        },
+        "newton_substep_pose_commanded": {
+          "max_abs_error": 0.0,
+          "first_difference": null
+        },
+        "newton_substep_tactile_solver_contact_count": {
+          "max_abs_error": 13.0,
+          "first_difference": [
+            39,
+            2
+          ],
+          "first_difference_recorded": 16.0,
+          "first_difference_live": 19.0
+        },
+        "newton_substep_hand_peg_contact_count": {
+          "max_abs_error": 0.0,
+          "first_difference": null
+        },
+        "newton_substep_robot_joint_effort": {
+          "max_abs_error": 18.953635692596436,
+          "first_difference": [
+            0,
+            2
+          ]
+        }
+      },
+      "native_stage_transitions_when_success_matched": [
+        [
+          0,
+          0
+        ],
+        [
+          7,
+          1
+        ],
+        [
+          39,
+          2
+        ],
+        [
+          65,
+          5
+        ]
+      ],
+      "landing_substeps_when_success_matched": 1,
+      "first_nonexact_robot_substep_velocity_in_command_trace": {
+        "step": 0,
+        "substep": 1,
+        "side": "left",
+        "largest_error_at_this_substep_joint": "l_thumb_cmc_abd",
+        "error_rad_s": 1.6689300537109375e-06,
+        "recorded_velocity": -0.9524201154708862,
+        "observed_velocity": -0.9524184465408325
+      },
+      "finding": "The measured reset and all 330 recorded robot command and target substeps match in the command trace. A small joint-velocity difference precedes the first assist force. In a separate read-only run, the task reached first success at the recorded frame 65 but failed trajectory tolerance at frame 11 and entered the preceding stage one frame early. The original recording marks Warp determinism as not guaranteed. The observations do not identify a unique kernel or task-script error. The recorded Warp mode also bypasses the two-pass transformation seen in the drawer task."
+    }
+  ]
+}
