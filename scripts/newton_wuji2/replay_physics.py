@@ -289,6 +289,30 @@ def fu015_replay_driver(driver):
     return adapted
 
 
+def lw_replay_driver(driver):
+    """Run the collector's own stable-origin gate after the final seeded reset."""
+    source = driver.read_text(encoding="utf-8")
+    reset = "        observation, _info = env.reset(**_episode_reset_kwargs(recording))\n"
+    if source.count(reset) != 1:
+        raise ValueError("LW driver has no unique final episode reset")
+    stabilize = '''        from dexjoco.sim.isaaclab.recording_origin import stabilize_recording_origin
+        observation, _info = stabilize_recording_origin(env, observation, _info)
+        origin = _info.get("physical_recording_origin", {})
+        if origin.get("task_recording_origin_acceptance", {}).get("accepted") is not True:
+            raise ValueError("Collector did not accept the required stable recording origin")
+        report["native_stable_recording_origin"] = {
+            "accepted": True,
+            "physics_steps": origin["physics_steps"],
+            "stable_steps_required": origin["stable_steps_required"],
+            "stable_steps_observed": origin["stable_steps_observed"],
+            "final_velocity_exact_zero": origin["final_boundary_task_and_joint_velocity_exact_zero"],
+        }
+'''
+    adapted = driver.with_name("physics_replay_lw.py")
+    adapted.write_text(source.replace(reset, reset + stabilize), encoding="utf-8")
+    return adapted
+
+
 def prior_resets_for(recording, reset_behavior, *, alternating_pen=False):
     # The first external reset already reconstructs the scene on older collectors.
     # Only the later guard needs a warm-up to take that same path with the episode seed.
@@ -385,10 +409,16 @@ def run(args):
                 raise ValueError("BC011 pen model differs between recording manifest and schema")
         prior_resets = prior_resets_for(recording, reset_behavior, alternating_pen=pen is not None)
         driver = source / "scripts/physics_replay.py"
+        origin_key = "lw_requires_stable_recording_origin"
+        lw_origin = recording.get("reset_replay_contract", {}).get(origin_key)
+        if lw_origin != schema["environment_schema"].get("reset_replay_contract", {}).get(origin_key):
+            raise ValueError("LW stable-origin requirement differs between recording manifest and schema")
         if pen is not None:
             driver = bc011_replay_driver(driver)
         elif task == "bench320_fu015_laptop_base_stabilized_open":
             driver = fu015_replay_driver(driver)
+        elif lw_origin is True:
+            driver = lw_replay_driver(driver)
         driver_args = [str(driver), str(stage),
                        "--report", str(driver_report), "--extend-steps", "0", "--prior-resets", str(prior_resets)]
         appearance = manifest.get("assets", {}).get("table_appearance") or {}

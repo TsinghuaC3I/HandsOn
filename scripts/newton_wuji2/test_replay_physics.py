@@ -283,6 +283,37 @@ report.write_text(json.dumps(dict(passed=True, replay_commit=manifest['software'
             with self.assertRaisesRegex(ValueError, "Invalid BC011"):
                 replay.bc011_pen(dict(contract, **changes))
 
+    def test_lw_origin_uses_the_live_settled_observation_before_action_zero(self):
+        driver = self.root / "physics_replay.py"
+        source = ("def run(env, recording, report):\n"
+                  "    if env is not None:\n"
+                  "        observation, _info = env.reset(**_episode_reset_kwargs(recording))\n"
+                  "        return observation\n")
+        driver.write_text(source)
+        adapted = replay.lw_replay_driver(driver)
+        self.assertEqual(driver.read_text(), source)
+        reset_info = {"seed": 17}
+        env = SimpleNamespace(reset=lambda **kwargs: ("before settling", kwargs))
+        origin = {"task_recording_origin_acceptance": {"accepted": True}, "physics_steps": 77,
+                  "stable_steps_required": 75, "stable_steps_observed": 75,
+                  "final_boundary_task_and_joint_velocity_exact_zero": True}
+
+        def stabilize(actual_env, observation, info):
+            self.assertIs(actual_env, env)
+            self.assertEqual((observation, info), ("before settling", reset_info))
+            return "settled observation", {"physical_recording_origin": origin}
+
+        scope = {"_episode_reset_kwargs": lambda recording: reset_info}
+        exec(compile(adapted.read_text(), str(adapted), "exec"), scope)
+        module = SimpleNamespace(stabilize_recording_origin=stabilize)
+        with patch.dict(sys.modules, {"dexjoco.sim.isaaclab.recording_origin": module}):
+            report = {}
+            self.assertEqual(scope["run"](env, {}, report), "settled observation")
+            self.assertEqual(report["native_stable_recording_origin"]["physics_steps"], 77)
+            origin["task_recording_origin_acceptance"]["accepted"] = False
+            with self.assertRaisesRegex(ValueError, "did not accept"):
+                scope["run"](env, {}, {})
+
     @unittest.skipUnless(importlib.util.find_spec("numpy"), "requires NumPy")
     def test_laptop_replays_operator_commands_before_recorded_drives(self):
         import numpy as np

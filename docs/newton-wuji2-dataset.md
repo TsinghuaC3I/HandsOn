@@ -82,6 +82,10 @@ the recorded operator hand command and live contact to compute the task's
 grasp force during each substep. The laptop opening task reads the recorded
 wrist command and live display contact to control the hinge brake and spring.
 Its robot uses the same recorded substep joint targets as the other tasks.
+For the micropipette box and folding ruler tasks, the collector first settles
+the freshly reset scene and accepts its measured starting state before action
+zero. The report includes the number of physics steps spent settling and the
+observed stable interval in `native_stable_recording_origin`.
 The measured joint and object states are
 used for comparison throughout the run.
 
