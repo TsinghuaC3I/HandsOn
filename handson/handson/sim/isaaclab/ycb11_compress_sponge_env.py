@@ -81,13 +81,12 @@ class _YCB11CurrentVolumeData:
 
         self._view = view
         self._timestamp = 0.0
-        initial_positions = view.get_simulation_nodal_positions()
-        initial_velocities = view.get_simulation_nodal_velocities()
+        rest_positions = view.get_rest_nodal_positions()
         self.default_nodal_state_w: Any | None = torch.cat(
-            (initial_positions, initial_velocities), dim=-1
-        ).clone()
+            (rest_positions, torch.zeros_like(rest_positions)), dim=-1
+        )
         self._rest_nodes = np.asarray(
-            _tensor_numpy(view.get_rest_nodal_positions()), dtype=np.float64
+            _tensor_numpy(rest_positions), dtype=np.float64
         )
         self._element_indices = np.asarray(
             _tensor_numpy(view.get_simulation_element_indices()), dtype=np.int64
@@ -777,7 +776,11 @@ class HandsOnYCB11CompressSpongeIsaacLabEnv(HandsOnABCIsaacLabEnv):
     def _apply_task_pose_randomization(self) -> None:
         if self._ycb11_sponge is None or self._ycb11_default_nodal_state is None:
             return
-        self._clear_mug_reset_from_hands()
+        # Kit may already have advanced the live mesh during setup. Clearance
+        # and reset use the same PhysX rest nodes; task metrics still use the
+        # measured bootstrap meshes and observations.
+        nodes = _tensor_numpy(self._ycb11_default_nodal_state)[0, :, :3].astype(np.float64)
+        self._clear_mug_reset_from_hands(nodes)
         mug_dx, mug_dy, mug_yaw, sponge_dx, sponge_dy, sponge_yaw, delta_h = (
             self._ycb11_initial_state
         )
@@ -807,7 +810,6 @@ class HandsOnYCB11CompressSpongeIsaacLabEnv(HandsOnABCIsaacLabEnv):
             raise RuntimeError("YCB11 could not write the randomized YCB mug pose")
         self._ycb11_initial_mug_pose = mug_pose.copy()
 
-        nodes = self._ycb11_rest_nodes_np.copy()
         center = np.mean(nodes, axis=0)
         cosine, sine = math.cos(float(sponge_yaw)), math.sin(float(sponge_yaw))
         rotation = np.asarray(
@@ -843,7 +845,7 @@ class HandsOnYCB11CompressSpongeIsaacLabEnv(HandsOnABCIsaacLabEnv):
             flush=True,
         )
 
-    def _clear_mug_reset_from_hands(self) -> None:
+    def _clear_mug_reset_from_hands(self, reset_nodes: np.ndarray) -> None:
         """Sample a clear mug pose before settling, using reset-home hands.
 
         Negative-X samples can put the rim inside the left thumb. The drive
@@ -874,6 +876,9 @@ class HandsOnYCB11CompressSpongeIsaacLabEnv(HandsOnABCIsaacLabEnv):
             math.cos(yaw / 2), 0., 0., math.sin(yaw / 2),
         ])
         pose[2] += float(self._ycb11_initial_state[6])
+        sponge_pivot = reset_nodes.mean(axis=0)
+        # A nonuniform tetrahedral mesh can have an off-center rotation pivot.
+        half_extents = np.max(np.abs(reset_nodes - sponge_pivot), axis=0)
         for attempt in range(65):
             pose[:2] = YCB11_MUG_NOMINAL_POSITION[:2] + self._ycb11_initial_state[:2]
             # A conservative box enclosing the original YCB mug, including
@@ -887,16 +892,11 @@ class HandsOnYCB11CompressSpongeIsaacLabEnv(HandsOnABCIsaacLabEnv):
                 # body's complete envelope clear of both hands and the mug.
                 for sponge_attempt in range(128):
                     delta = self._ycb11_initial_state[3:5]
-                    sponge_center = self._ycb11_rest_nodes_np.mean(axis=0) + np.array(
+                    sponge_center = sponge_pivot + np.array(
                         [*delta, self._ycb11_initial_state[6]])
                     sponge_yaw = self._ycb11_initial_state[5]
                     sponge_pose = np.array([*sponge_center, math.cos(sponge_yaw/2),
                                             0., 0., math.sin(sponge_yaw/2)])
-                    # The node mean is the rotation pivot, which need not be
-                    # the bounds midpoint for a nonuniform tetrahedral mesh.
-                    # Cover every rest node about that actual pivot.
-                    half_extents = np.max(np.abs(
-                        self._ycb11_rest_nodes_np - self._ycb11_rest_nodes_np.mean(axis=0)), axis=0)
                     separated = np.linalg.norm(pose[:2] - sponge_center[:2]) >= (
                         .069 + np.linalg.norm(half_extents[:2]) + .010)
                     sponge_clearance = np.min(_box_signed_distances(

@@ -1,0 +1,85 @@
+--- a/physx/source/gpunarrowphase/src/CUDA/softbodyPrimitives.cu
++++ b/physx/source/gpunarrowphase/src/CUDA/softbodyPrimitives.cu
+@@ -1652,3 +1652,35 @@
++}
++
++static __device__ __forceinline__ int compareFemContactFloat4(float4 a, float4 b)
++{
++	const PxU32 lhs[] = {__float_as_uint(a.x), __float_as_uint(a.y), __float_as_uint(a.z), __float_as_uint(a.w)};
++	const PxU32 rhs[] = {__float_as_uint(b.x), __float_as_uint(b.y), __float_as_uint(b.z), __float_as_uint(b.w)};
++#pragma unroll
++	for (PxU32 component = 0; component < 4; ++component)
++	{
++		if (lhs[component] != rhs[component])
++			return lhs[component] < rhs[component] ? -1 : 1;
++	}
++	return 0;
++}
++
++static __device__ __forceinline__ int compareFemContactRows(
++	PxU32 a, PxU32 b, const float4* contacts, const float4* normalpens,
++	const float4* barycentrics, const PxgFemOtherContactInfo* contactInfos)
++{
++	const PxgFemOtherContactInfo lhs = contactInfos[a];
++	const PxgFemOtherContactInfo rhs = contactInfos[b];
++	if (lhs.pairInd1 != rhs.pairInd1)
++		return lhs.pairInd1 < rhs.pairInd1 ? -1 : 1;
++	if (lhs.rigidMatInd_isInCollision != rhs.rigidMatInd_isInCollision)
++		return lhs.rigidMatInd_isInCollision < rhs.rigidMatInd_isInCollision ? -1 : 1;
++	const int pointOrder = compareFemContactFloat4(contacts[a], contacts[b]);
++	if (pointOrder)
++		return pointOrder;
++	const int normalOrder = compareFemContactFloat4(normalpens[a], normalpens[b]);
++	if (normalOrder)
++		return normalOrder;
++	return compareFemContactFloat4(barycentrics[a], barycentrics[b]);
+ }
+ 
+ extern "C" __global__
+@@ -1677,18 +1709,37 @@
+ 			return;
+ 
+ 		const PxU32 remapIndex = remapByRigid[index];
++		const PxgFemOtherContactInfo contactInfo = contactInfos[remapIndex];
++		const PxU64 rigidId = contactInfo.pairInd0;
++		PxU32 outputIndex = index;
+ 
+-		sortedContacts[index] = contacts[remapIndex];
+-		sortedNormalPens[index] = normalpens[remapIndex];
+-		sortedBarycentrics[index] = barycentrics[remapIndex];
++		// Diagnostic for small contact sets. Each lane ranks its own row in
++		// the existing rigid-body group. The original input position only
++		// breaks ties for rows with identical bits.
++		constexpr PxU32 maxDiagnosticContacts = 4096;
++		if (totalNumContacts <= maxDiagnosticContacts)
++		{
++			PxU32 groupStart = index;
++			while (groupStart > 0 && contactInfos[remapByRigid[groupStart - 1]].pairInd0 == rigidId)
++				--groupStart;
+ 
+-		const PxgFemOtherContactInfo contactInfo = contactInfos[remapIndex];
++			outputIndex = groupStart;
++			for (PxU32 other = groupStart; other < totalNumContacts; ++other)
++			{
++				const PxU32 otherRemap = remapByRigid[other];
++				if (contactInfos[otherRemap].pairInd0 != rigidId)
++					break;
++				const int order = compareFemContactRows(otherRemap, remapIndex, contacts, normalpens, barycentrics, contactInfos);
++				if (order < 0 || (order == 0 && other < index))
++					++outputIndex;
++			}
++		}
+ 
+-		PxU64 rigidId = contactInfo.pairInd0;
+-		//assert(reinterpret_cast<const IG::NodeIndex&>(rigidId).isStaticBody());
+-
+-		sortedContactInfos[index] = contactInfo;
+-		sortedRigidIds[index] = rigidId;
++		sortedContacts[outputIndex] = contacts[remapIndex];
++		sortedNormalPens[outputIndex] = normalpens[remapIndex];
++		sortedBarycentrics[outputIndex] = barycentrics[remapIndex];
++		sortedContactInfos[outputIndex] = contactInfo;
++		sortedRigidIds[outputIndex] = rigidId;
+ 	}
+ }
+ 
