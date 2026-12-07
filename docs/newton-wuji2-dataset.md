@@ -131,6 +131,11 @@ generation reproduced the model selection for all 200 manifests. Each run
 compares the model and index from the final scene with the recording and
 reports `recorded_pen`, `replay_pen` and `pen_selection_match`.
 
+The salt-and-pepper placement task (t30) also loads the kitchen background used
+by the laptop task. Its six collector revisions reference the original USD
+scene, conversion manifest, textures and asset notices. On an RTX 4090, the
+fixed public sample ran all 151 transitions and matched first success at 150.
+
 For task 33, the original collector selects the pen's size from the episode
 seed. We checked the 51 recordings from the two collector versions with this
 selector. It chose the recorded size for all of them, including 12 small pens.

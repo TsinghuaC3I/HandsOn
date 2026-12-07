@@ -81,6 +81,17 @@ scene = load_scene('scene_contract')
         self.assertEqual(builder.task_scene(None, {}, "b320_cup_stabilized_faucet_open"),
                          "arena_arm_hand_b320_bimanual_benchmark_rokae_wuji1.xml")
 
+    def test_salt_pepper_scene_reuses_the_laptop_task_kitchen(self):
+        laptop_assets = "taskdev/tasks/bench320_fu015_laptop_base_stabilized_open/assets/"
+        kitchen = laptop_assets + "modern_kitchen_visthetique/"
+        roots = builder.scene_assets(["b320_synchronized_salt_pepper_placement"])
+        for leaf in ("modern_kitchen_visual.usd", "modern_kitchen_visual.conversion.json",
+                     "textures/kitchen.jpg", "LICENSE.txt", "SOURCE.md"):
+            path = kitchen + leaf
+            self.assertTrue(path.startswith(roots) and builder.is_scene_resource(path))
+        self.assertFalse((laptop_assets + "laptop/laptop.usd").startswith(roots))
+        self.assertFalse((kitchen + "modern_kitchen_visual.usd").startswith(builder.scene_assets([builder.A01])))
+
     def test_task_specific_dynamic_assets_and_source_fingerprints(self):
         selected = builder.scene_assets(["b320_as019_screwdriver_safe_orientation_handover"])
         taskdev = "taskdev/tasks/bench320_as019_screwdriver_safe_orientation_handover/"

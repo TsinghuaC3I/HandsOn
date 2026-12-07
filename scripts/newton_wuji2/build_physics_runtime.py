@@ -244,6 +244,9 @@ def scene_assets(tasks):
         if task in ("b320_cup_stabilized_faucet_open", "b320_hs005_sink_bottle_stabilized_scrub"):
             hs005 = "taskdev/tasks/bench320_hs005_sink_bottle_stabilized_scrub/"
             prefixes.update((hs005 + "assets/", hs005 + "scene/"))
+        if task == "b320_synchronized_salt_pepper_placement":
+            # BC014 composes FU015's kitchen as a render-only USD layer on startup.
+            prefixes.add("taskdev/tasks/bench320_fu015_laptop_base_stabilized_open/assets/modern_kitchen_visthetique/")
         if task == "b320_dual_drawer_synchronized_open":
             prefixes.update((usd + "b320_bc017_wooden_drawer/", "taskdev/tasks/bench320_fu001_synchronized_double_cabinet_open/assets/"))
         if task.startswith(("g08_", "g10_")):
