@@ -193,6 +193,24 @@ references read by the fingerprint across the 125 source revisions matched
 their original Git or Git LFS contents. Use the per-episode physics report to
 check the actual reset, trajectory errors and task outcome.
 
+### Physical replay across all 50 tasks
+
+The [per-task GPU report](newton-wuji2-physics-reports/one-episode-per-task.json)
+covers one public episode for each task on an RTX 4090 with driver 580.178.04.
+All 50 ran to completion (12,218 transitions). 46 satisfied the recorded
+trajectory tolerances, matched the first success step, and made zero state writes
+during actions. The remaining samples were t02, t15, t21, t22. See the individual
+rows for reset and trajectory errors, success timing, state writes and the
+separate physics configuration comparison.
+
+The initial selection included two episodes from modified collector worktrees
+(t40 and t48). We chose a clean-source control for each before observing their
+outcomes. The 50-task count uses the clean-source controls and retains the
+original two runs as diagnostics. For a separate check of older collector
+versions, six additional comparisons repeated the seed sequence used for prior
+scene resets. All six still exceeded trajectory tolerances. These results apply
+to the listed recordings and hardware.
+
 ### Additional physical replay checks
 
 We also ran the public release candidates on RTX 4090s and recorded both
