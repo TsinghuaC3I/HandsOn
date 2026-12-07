@@ -11,11 +11,10 @@
             srcset="docs/pics/handson-lockup-dark.png 1x, docs/pics/handson-lockup-dark@2x.png 2x">
     <img src="docs/pics/handson-lockup.png"
          srcset="docs/pics/handson-lockup.png 1x, docs/pics/handson-lockup@2x.png 2x"
-         alt="HandsOn" width="520">
-  </picture>
+         alt="HandsOn" width="520" align="bottom">
+  </picture><br>
+  <strong>A Large-Scale Simulation Benchmark for Generalizable Dexterous Manipulation</strong>
 </p>
-
-<p align="center"><strong>A Large-Scale Simulation Benchmark for Generalizable Dexterous Manipulation</strong></p>
 
 <p align="center">
   <a href="https://llltttwww.github.io/HandsOn-website/"><img src="docs/pics/badges/project-page.svg" alt="Project Page" height="28"></a>&ensp;
