@@ -228,6 +228,61 @@ report.write_text(json.dumps(dict(passed=True, replay_commit=manifest['software'
                 self.assertEqual(behavior, expected)
                 self.assertEqual(replay.prior_resets_for(recording, behavior), prior_resets)
 
+    def test_bc011_alternating_pen_uses_recorded_scene_generation(self):
+        # The first reset for all published BC011 collectors keeps the initial
+        # scene. Each subsequent hard reset selects the other model.
+        for initial in (0, 1):
+            for generation in (0, 1, 2, 3, 41, 42):
+                recording = {"randomize": True, "source_scene_rebuild_per_reset": True,
+                             "source_scene_generation": generation}
+                warm = replay.prior_resets_for(recording, "rebuild_after_first_reset", alternating_pen=True)
+                self.assertEqual((initial + warm) % 2, (initial + generation) % 2)
+                self.assertEqual(warm > 0, generation > 0)
+                self.assertLessEqual(warm, 2)
+                self.assertEqual(replay.prior_resets_for(recording, "rebuild_after_first_reset"),
+                                 int(generation > 0))
+        with self.assertRaisesRegex(ValueError, "rebuild history"):
+            replay.prior_resets_for({"randomize": True}, "no_scene_rebuild", alternating_pen=True)
+
+    def test_bc011_confirms_actual_runtime_pen_against_recorded_model(self):
+        import runpy
+
+        variants = ["black/pen.usda", "silver/pen.usda"]
+
+        def schema(index):
+            return {"reset_replay_contract": {"bc011_pen_variant": variants[index],
+                    "bc011_pen_variant_index": index, "bc011_pen_variants": variants}}
+
+        # Some published drivers validate robot state, others have no validator.
+        # Both read the native schema immediately after the final seeded reset.
+        for validator in ("", "        validate(recorded, runtime_schema)\n"):
+            driver = self.root / "physics_replay.py"
+            original = ("def replay(raw_env, environment_schema, report, validate):\n"
+                        "    if True:\n        recorded = environment_schema\n"
+                        "        runtime_schema = raw_env.get_recording_schema() or {}\n"
+                        + validator + "        report['stepped'] = True\n")
+            driver.write_text(original)
+            run = runpy.run_path(str(replay.bc011_replay_driver(driver)))["replay"]
+            self.assertEqual(driver.read_text(), original)
+            for index in (0, 1):
+                for live in (0, 1):
+                    with self.subTest(validator=bool(validator), index=index, live=live):
+                        report = {}
+                        env = SimpleNamespace(get_recording_schema=lambda: schema(live))
+                        if index == live:
+                            run(env, schema(index), report, lambda source, runtime: None)
+                            self.assertTrue(report['stepped'])
+                        else:
+                            with self.assertRaisesRegex(ValueError, "different pen"):
+                                run(env, schema(index), report, lambda source, runtime: None)
+                            self.assertNotIn('stepped', report)
+                        self.assertEqual(report["replay_pen"], {"asset": variants[live], "index": live})
+        contract = schema(0)["reset_replay_contract"]
+        for changes in ({"bc011_pen_variant_index": True}, {"bc011_pen_variant": variants[1]},
+                        {"bc011_pen_variants": ["same", "same"]}):
+            with self.assertRaisesRegex(ValueError, "Invalid BC011"):
+                replay.bc011_pen(dict(contract, **changes))
+
     def test_archived_pbr_maps_are_visible_to_collector_suffix_lookup(self):
         input_dir = self.root / "replay_assets/table_material"
         input_dir.mkdir(parents=True)

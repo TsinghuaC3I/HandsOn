@@ -68,8 +68,9 @@ collector revisions and episode counts for each task. Each run starts a fresh Ne
 with the recorded run and reset seeds. Of the 10,000 recordings, 9,477 started
 from a rebuilt scene. For 2,319 of these, the collector rebuilds the scene on
 the first external reset. For the other 7,158, the collector reuses its startup
-scene on the first reset, so replay performs one preliminary reset before
-resetting with the recorded episode seed. The remaining 523 recordings use the
+scene on the first reset. Replay performs one preliminary reset for 7,060 of
+these episodes and two for the 98 slim-object handover episodes that need
+an additional scene rebuild to select the recorded pen model. The remaining 523 recordings use the
 initial scene. The report records the collector's reset behavior in
 `collector_scene_reset_behavior`, the preliminary reset count in
 `prior_resets_requested`, and the observed source and replay scene generations
@@ -123,6 +124,12 @@ reset and trajectory errors within tolerance, and zero state writes after action
 start. The report also records whether the full runtime physics configuration
 matched the recording. Cross-GPU certification has additional requirements.
 [Formal B03 cross-GPU certification](b03_newton_cross_gpu_replay.md)
+
+For task 20 (slim-object handover), each rebuild switches to the other of two
+pen models. The collector's initial seeded choice and the recorded scene
+generation reproduced the model selection for all 200 manifests. Each run
+compares the model and index from the final scene with the recording and
+reports `recorded_pen`, `replay_pen` and `pen_selection_match`.
 
 For task 33, the original collector selects the pen's size from the episode
 seed. We checked the 51 recordings from the two collector versions with this

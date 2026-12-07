@@ -232,10 +232,52 @@ def scene_reset_behavior(source):
     raise ValueError("Collector is missing BimanualAssemblyIsaacLabEnv.reset")
 
 
-def prior_resets_for(recording, reset_behavior):
+def bc011_pen(contract):
+    """Read the selected pen from the collector's two-model reset contract."""
+    index = contract.get("bc011_pen_variant_index")
+    variants = contract.get("bc011_pen_variants")
+    asset = contract.get("bc011_pen_variant")
+    if (type(index) is not int or index not in (0, 1)
+            or not isinstance(variants, list) or len(variants) != 2
+            or not all(isinstance(item, str) and item for item in variants)
+            or variants[0] == variants[1] or variants[index] != asset):
+        raise ValueError("Invalid BC011 pen model or index in the reset contract")
+    return {"index": index, "asset": asset}
+
+
+def bc011_replay_driver(driver):
+    """Read the final native pen model from the runtime schema, on all BC011 revisions."""
+    source = driver.read_text(encoding="utf-8")
+    schema_read = "        runtime_schema = raw_env.get_recording_schema() or {}\n"
+    if source.count(schema_read) != 1:
+        raise ValueError("BC011 driver has no unique final runtime schema read")
+    check = '''        model_keys = ("bc011_pen_variant", "bc011_pen_variant_index", "bc011_pen_variants")
+        live = runtime_schema.get("reset_replay_contract", {})
+        expected = environment_schema["reset_replay_contract"]
+        report["replay_pen"] = {"asset": live.get("bc011_pen_variant"), "index": live.get("bc011_pen_variant_index")}
+        if type(report["replay_pen"]["index"]) is not int or any(live.get(k) != expected[k] for k in model_keys):
+            raise ValueError(f"BC011 scene selected a different pen model: {report['replay_pen']}")
+'''
+    # The collector's own script looks up assets and modules relative to its
+    # scripts directory. The verified original remains intact beside this copy.
+    probed = driver.with_name("physics_replay_bc011.py")
+    probed.write_text(source.replace(schema_read, schema_read + check), encoding="utf-8")
+    return probed
+
+
+def prior_resets_for(recording, reset_behavior, *, alternating_pen=False):
     # The first external reset already reconstructs the scene on older collectors.
     # Only the later guard needs a warm-up to take that same path with the episode seed.
     generation = recording.get("source_scene_generation")
+    if alternating_pen and recording.get("randomize") is True:
+        if (reset_behavior != "rebuild_after_first_reset"
+                or recording.get("source_scene_rebuild_per_reset") is not True
+                or type(generation) is not int or generation < 0):
+            raise ValueError("BC011 is missing its recorded scene rebuild history")
+        # Each rebuild excludes the previous pen from a two-entry catalog.
+        # One or two rebuilds recover the recorded parity while still taking
+        # the native hard-reset path with the episode's own seed.
+        return 0 if generation == 0 else 2 - generation % 2
     return int(reset_behavior == "rebuild_after_first_reset"
                and recording.get("source_scene_rebuild_per_reset") is True
                and type(generation) is int and generation > 0)
@@ -312,8 +354,16 @@ def run(args):
         driver_report = tmp / "result.json"
         recording = manifest["recording"]
         reset_behavior = scene_reset_behavior(source)
-        prior_resets = prior_resets_for(recording, reset_behavior)
-        driver_args = [str(source / "scripts/physics_replay.py"), str(stage),
+        pen = None
+        if task == "b320_slim_object_stable_handover":
+            pen = bc011_pen(recording["reset_replay_contract"])
+            if pen != bc011_pen(schema["environment_schema"]["reset_replay_contract"]):
+                raise ValueError("BC011 pen model differs between recording manifest and schema")
+        prior_resets = prior_resets_for(recording, reset_behavior, alternating_pen=pen is not None)
+        driver = source / "scripts/physics_replay.py"
+        if pen is not None:
+            driver = bc011_replay_driver(driver)
+        driver_args = [str(driver), str(stage),
                        "--report", str(driver_report), "--extend-steps", "0", "--prior-resets", str(prior_resets)]
         appearance = manifest.get("assets", {}).get("table_appearance") or {}
         pbr_colors = [name for name in appearance.get("textures", {}) if name.endswith("_2K-JPG_Color.jpg")]
@@ -342,6 +392,8 @@ def run(args):
             report = read_object(driver_report, simulator_report=True)
         else:
             report = {"error": f"Simulator exited {result.returncode} before writing its report"}
+        if pen is not None:
+            report.update(recorded_pen=pen, pen_selection_match=report.get("replay_pen") == pen)
         if pbr_colors:
             chosen = read_object(table_receipt) if table_receipt.exists() else {}
             expected_color = pbr_colors[0].split("_", 1)[1]
@@ -382,6 +434,8 @@ def run(args):
             else "recorded_commit_open_loop"
         )
     report["passed"] = result.returncode == 0 and passed(report, revision, meta["step_count"])
+    if pen is not None:
+        report["passed"] = report["passed"] and report["pen_selection_match"]
     if pbr_colors:
         report["passed"] = report["passed"] and report["table_selection_match"]
     if render_dir is not None:
