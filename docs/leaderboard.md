@@ -7,7 +7,7 @@ The single leaderboard reports native task success on Core-50, Transfer-16 and a
 <!-- leaderboard-table:begin -->
 | Rank | Model | Core-50 | Transfer-16 | Overall | Evaluated by |
 | ---: | --- | ---: | ---: | ---: | --- |
-| 1 | [GigaWorld-Policy-0.6 handson-v1](../leaderboard/submissions/20261204_gigaai_gigaworld-policy-0.6) | 30.8% | 0.5% | 23.4% | GigaAI Team |
+| 1 | [GigaWorld-Policy-0.6](../leaderboard/submissions/20261204_gigaai_gigaworld-policy-0.6) | 30.8% | 0.5% | 23.4% | GigaAI Team |
 | 2 | OpenWAM | 29.1% | 0.4% | 22.1% | HandsOn team |
 | 3 | FastWAM | 26.4% | 0.0% | 20.0% | HandsOn team |
 | 4 | pi0.5 | 24.9% | 0.1% | 18.9% | HandsOn team |

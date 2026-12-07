@@ -185,8 +185,13 @@ def submission_entries():
         summary = json.loads((folder / "summary.json").read_text())
         suites, overall = summary["suites"], summary["overall"]
         execution = summary["execution"]
+        model = meta["model"]
+        model_name = f"{model['name']} {model['version']}".strip()
+        # This submission's version tag identifies the benchmark protocol.
+        if folder.name == "20261204_gigaai_gigaworld-policy-0.6" and model["version"] == "handson-v1":
+            model_name = model["name"]
         entry = {
-            "model": f"{meta['model']['name']} {meta['model']['version']}".strip(),
+            "model": model_name,
             "core_percent": suites["core"]["percent"],
             "transfer_percent": suites["transfer"]["percent"] if "transfer" in suites else None,
             "overall_percent": overall["percent"] if overall else None,
