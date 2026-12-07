@@ -6,9 +6,13 @@ from .contracts import require, write_new
 SENSORS = {"main": "head_camera", "wrist_left": "wrist_left_camera", "wrist_right": "wrist_right_camera"}
 
 def install_launcher(physics_backend="physx"):
-    """Keep RTX cameras enabled while native step remains physics-only."""
+    """Keep RTX cameras enabled and pin Kit/USD loading to a single CPU thread."""
+    import os
     from isaaclab.app import AppLauncher
+    os.environ["PXR_WORK_THREAD_LIMIT"] = "1"
+    os.environ["OPENBLAS_NUM_THREADS"] = "1"
     original = AppLauncher.__init__
+    original_create_app = getattr(AppLauncher, "_create_app", None)
     def launch(app, launcher_args=None, **kwargs):
         args = dict(vars(launcher_args) if hasattr(launcher_args, "__dict__") else launcher_args or {})
         args["enable_cameras"] = True
@@ -18,6 +22,11 @@ def install_launcher(physics_backend="physx"):
             pin_warp()
         return result
     AppLauncher.__init__ = launch
+    if original_create_app is not None:
+        def create_app(app, *args, **kwargs):
+            app._sim_app_config["limit_cpu_threads"] = 1
+            return original_create_app(app, *args, **kwargs)
+        AppLauncher._create_app = create_app
 
 def render_probe(env, job, output, number, seed, phase, capture, *, save_png=True, image_sink=None):
     """Capture the original six-pass per-view schedule without physics steps."""
