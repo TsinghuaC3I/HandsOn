@@ -109,6 +109,10 @@ def apply(environment):
             prim = stage.GetPrimAtPath(row['target_prim'])
             src, dst = source.GetPrimAtPath(row['visual_target']), stage.GetPrimAtPath(row['visual_target'])
             if src and dst:
+                if task == 't31_prepare_coffee' and row['asset_id'] == 'coffee_machine':
+                    from .t31_coffee_visual import VISUAL_PATH, align_archived_surface
+                    if row['visual_target'] == VISUAL_PATH:
+                        align_archived_surface(src, dst)
                 for attr in src.GetAttributes():
                     value = attr.Get()
                     if value is None:
