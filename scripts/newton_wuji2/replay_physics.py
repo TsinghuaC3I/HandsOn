@@ -2,6 +2,7 @@
 """Physically replay a published HandsOn Newton/Wuji2 episode in a fresh simulator."""
 
 import argparse
+import ast
 from contextlib import ExitStack
 import hashlib
 import json
@@ -207,12 +208,36 @@ def stage_table_appearance(episode, stage, manifest):
             os.link(target, target.with_name(name.group(1)))
 
 
-def prior_resets_for(recording):
-    # Generation zero used the initial solver scene, even for some recordings
-    # whose seed ordinal increased. Later rebuilt scenes use the episode seed
-    # during construction as well as during reset.
+def scene_reset_behavior(source):
+    """Read the verified collector's Newton reset guard without importing Isaac."""
+    path = source / "dexjoco/dexjoco/sim/isaaclab/bimanual_assembly_env.py"
+    module = ast.parse(path.read_bytes(), filename=str(path))
+    for cls in module.body:
+        if not isinstance(cls, ast.ClassDef) or cls.name != "BimanualAssemblyIsaacLabEnv":
+            continue
+        for method in cls.body:
+            if not isinstance(method, ast.FunctionDef) or method.name != "reset":
+                continue
+            for branch in method.body:
+                if not isinstance(branch, ast.If):
+                    continue
+                if not any(isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call)
+                           and ast.unparse(stmt.value.func) == "self.hard_reset_scene" for stmt in branch.body):
+                    continue
+                if any(isinstance(test, ast.Attribute) and test.attr == "_newton_initial_reset_complete"
+                       for test in ast.walk(branch.test)):
+                    return "rebuild_after_first_reset"
+                return "rebuild_on_first_reset"
+            return "no_scene_rebuild"
+    raise ValueError("Collector is missing BimanualAssemblyIsaacLabEnv.reset")
+
+
+def prior_resets_for(recording, reset_behavior):
+    # The first external reset already reconstructs the scene on older collectors.
+    # Only the later guard needs a warm-up to take that same path with the episode seed.
     generation = recording.get("source_scene_generation")
-    return int(recording.get("source_scene_rebuild_per_reset") is True
+    return int(reset_behavior == "rebuild_after_first_reset"
+               and recording.get("source_scene_rebuild_per_reset") is True
                and type(generation) is int and generation > 0)
 
 
@@ -286,7 +311,8 @@ def run(args):
         prepare_episode(episode, stage, manifest, schema)
         driver_report = tmp / "result.json"
         recording = manifest["recording"]
-        prior_resets = prior_resets_for(recording)
+        reset_behavior = scene_reset_behavior(source)
+        prior_resets = prior_resets_for(recording, reset_behavior)
         driver_args = [str(source / "scripts/physics_replay.py"), str(stage),
                        "--report", str(driver_report), "--extend-steps", "0", "--prior-resets", str(prior_resets)]
         appearance = manifest.get("assets", {}).get("table_appearance") or {}
@@ -338,6 +364,7 @@ def run(args):
     report["demo"] = str(episode)
     report["episode_id"] = meta["episode_id"]
     report["prior_resets_requested"] = prior_resets
+    report["collector_scene_reset_behavior"] = reset_behavior
     report["source_scene_rebuild_per_reset"] = recording.get("source_scene_rebuild_per_reset")
     report["source_scene_generation"] = recording.get("source_scene_generation")
     report["source_episode_reset_ordinal"] = recording.get("episode_reset_ordinal")

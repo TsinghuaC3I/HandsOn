@@ -65,9 +65,15 @@ Use the same physical replay command for all 50 tasks. It reads the task name,
 scene revision, schema and recorded target from the episode. The
 [collection index](../scripts/newton_wuji2/physics_collection.json) lists the
 collector revisions and episode counts for each task. Each run starts a fresh Newton process
-with the recorded run and reset seeds. For recordings made after a scene rebuild,
-it first performs a seeded reset so the episode starts through the same rebuild
-path as collection. This applies to 9,477 of the 10,000 recordings. For transition `i`, it applies the
+with the recorded run and reset seeds. Of the 10,000 recordings, 9,477 started
+from a rebuilt scene. For 2,319 of these, the collector rebuilds the scene on
+the first external reset. For the other 7,158, the collector reuses its startup
+scene on the first reset, so replay performs one preliminary reset before
+resetting with the recorded episode seed. The remaining 523 recordings use the
+initial scene. The report records the collector's reset behavior in
+`collector_scene_reset_behavior`, the preliminary reset count in
+`prior_resets_requested`, and the observed source and replay scene generations
+in `scene_generation`. For transition `i`, it applies the
 recorded `next_newton_substep_robot_joint_target[i, j]` at each valid physics
 substep `j`. Tasks with a recorded `target_label` pass it to reset so the
 evaluator checks the original goal. The screwdriver handover task also uses

@@ -20,6 +20,13 @@ import replay_physics as replay
 COMMIT = "a" * 40
 
 
+def write_reset_source(root, body):
+    path = root / "dexjoco/dexjoco/sim/isaaclab/bimanual_assembly_env.py"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("class BimanualAssemblyIsaacLabEnv:\n    def reset(self, seed=None):\n"
+                    + "\n".join("        " + line for line in body.splitlines()) + "\n")
+
+
 class EpisodeInputTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -167,6 +174,8 @@ report.write_text(json.dumps(dict(passed=True, replay_commit=manifest['software'
             driver = snapshot / "scripts" / "physics_replay.py"
             driver.parent.mkdir()
             driver.touch(mode=0o555)
+            write_reset_source(snapshot, "if self._launch_isaac and self._newton_initial_reset_complete:\n"
+                                         "    self.hard_reset_scene(seed=seed)")
             args = SimpleNamespace(episode=self.root, report=work / "report.json", bundle=work / "bundle.zip",
                                    cache=work / "cache", allow_dirty_source=True, toolchain=None,
                                    overlay=None, lab=work / "lab", render_dir=work / "videos", render=False)
@@ -187,6 +196,7 @@ report.write_text(json.dumps(dict(passed=True, replay_commit=manifest['software'
             self.assertEqual(report["runtime_bundle_sha256"], physics_runtime.PIN.read_text().split()[0])
             self.assertEqual(report["episode_id"], "fruit-demo")
             self.assertEqual(report["prior_resets_requested"], 1)
+            self.assertEqual(report["collector_scene_reset_behavior"], "rebuild_after_first_reset")
             self.assertEqual(report["source_episode_reset_ordinal"], 7)
             self.assertTrue(report["videos_complete"])
             self.assertEqual(report["verification_mode"], "clean_commit_comparison_for_modified_recording")
@@ -200,7 +210,23 @@ report.write_text(json.dumps(dict(passed=True, replay_commit=manifest['software'
             with self.subTest(rebuild=rebuild, generation=generation, ordinal=ordinal):
                 self.assertEqual(replay.prior_resets_for({
                     "source_scene_rebuild_per_reset": rebuild, "source_scene_generation": generation,
-                    "episode_reset_ordinal": ordinal}), expected)
+                    "episode_reset_ordinal": ordinal}, "rebuild_after_first_reset"), expected)
+
+    def test_prior_resets_follow_the_collector_reset_implementation(self):
+        recording = {"source_scene_rebuild_per_reset": True, "source_scene_generation": 29}
+        guard = 'self._physics_backend == "newton" and self._launch_isaac and not self._manual_reset_already_applied'
+        for condition, expected, prior_resets in (
+                (guard, "rebuild_on_first_reset", 0),
+                (guard + " and not skip_newton_scene_rebuild", "rebuild_on_first_reset", 0),
+                (guard + " and not skip_newton_scene_rebuild and self._newton_initial_reset_complete",
+                 "rebuild_after_first_reset", 1),
+                (None, "no_scene_rebuild", 0)):
+            with self.subTest(condition=condition):
+                body = ("if " + condition + ":\n    self.hard_reset_scene(seed=seed)" if condition else "pass")
+                write_reset_source(self.root, body)
+                behavior = replay.scene_reset_behavior(self.root)
+                self.assertEqual(behavior, expected)
+                self.assertEqual(replay.prior_resets_for(recording, behavior), prior_resets)
 
     def test_archived_pbr_maps_are_visible_to_collector_suffix_lookup(self):
         input_dir = self.root / "replay_assets/table_material"
