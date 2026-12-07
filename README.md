@@ -1,4 +1,4 @@
-<p align="center">
+<p align="left">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/pics/naturewill-logotype-dark.svg">
     <img src="docs/pics/naturewill-logotype.svg" alt="NatureWill" width="120">
