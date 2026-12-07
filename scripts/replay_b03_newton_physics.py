@@ -249,6 +249,14 @@ def _load_inputs(
         json.loads((demo_dir / "collection_meta.json").read_text("utf-8")),
         label="collection metadata",
     )
+    if (manifest.get("format") == "dexjoco.replay_manifest"
+            and manifest.get("task", {}).get("name") in {
+                "a01_fruit_to_bucket", "b03_peg_in_socket", "c05_move_mouse_click",
+            }):
+        raise RuntimeError(
+            "For raw Newton/Wuji2 release episodes, use scripts/newton_wuji2/replay_physics.py "
+            "with the physical runtime bundle. This entry point performs formal B03 certification."
+        )
     marker = _object(
         json.loads((demo_dir / DATASET_MARKER_NAME).read_text("utf-8")),
         label="Newton v2 dataset marker",

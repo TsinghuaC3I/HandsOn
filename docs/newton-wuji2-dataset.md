@@ -59,6 +59,92 @@ and all source files. During publication, every file is read through an MD5
 check against the verified transfer manifest; each uploaded tar is checked
 against the Hub's LFS SHA256 and byte size before its temporary copy is removed.
 
+## Physical replay
+
+For task 09 (peg insertion), task 14 (move and click the mouse) and task 26
+(place fruit in the bucket), the public entry point runs the original Newton/Wuji2
+replay driver against the episode's collector code and assets. Each run starts a fresh Newton process
+with the recorded run and reset seeds. For transition `i`, it applies the
+recorded `next_newton_substep_robot_joint_target[i, j]` at each valid physics
+substep `j`. For fruit placement it also passes the recorded `target_label`
+to the task evaluator. The measured joint and object states are used for
+comparison throughout the run.
+
+Set up the Linux RTX physics toolchain (Isaac Sim 6.0.1, Newton 1.4.0, Warp
+1.15.0 and MuJoCo-Warp 3.10.0.3) from the repository root:
+
+```bash
+bash scripts/install_isaacsim_newton_runtime.sh
+bash scripts/install_newton_gpu_to_gpu_overlay.sh --recorded-physics
+python3 scripts/newton_wuji2/physics_toolchain.py
+```
+
+Prepare the physics bundle once from the public checkout. This command combines
+existing HandsOn assets with the included historical files, verifies their SHA-256
+hashes, and writes `handson-newton-wuji2-physics-v1.zip` in the current directory.
+For asset sources and their licenses, see [physics runtime asset notices](newton-wuji2-physics-assets.md).
+
+```bash
+python3 scripts/newton_wuji2/prepare_physics_bundle.py
+```
+
+Pass the original episode directory produced by the dataset downloader. The enclosed
+`replay.zarr.zip` can stay compressed. To replay the mouse example from issue #18,
+run the following command from the same directory.
+
+```bash
+episode=./newton-wuji2/tasks/14/c05_move_mouse_click_demo_27_2026-09-24_19-58-04_492018__newton_v1
+python3 scripts/newton_wuji2/replay_physics.py "$episode" \
+  --bundle ./handson-newton-wuji2-physics-v1.zip \
+  --report ./mouse-replay.json
+```
+
+The same command accepts the original B03 v4 and A01/C05 v3 episode layouts.
+The column layout for the robot root and tool-center-point states stayed the
+same across these versions. V4 reads the robot body state directly from Newton,
+stores WXYZ quaternions and records world-frame linear velocity at the body
+center of mass. The replay uses the recorded version to compare those fields.
+A passing report requires all recorded steps, matching first success (zero-based),
+reset and trajectory errors within tolerance, and zero state writes after actions
+start. The report also records whether the full runtime physics configuration
+matched the recording. Cross-GPU certification has additional requirements.
+[Formal B03 cross-GPU certification](b03_newton_cross_gpu_replay.md)
+
+The bundle contains replay source and assets selected from the 16 collector
+commits listed in issue #18. The entry reads the SHA from the episode and
+verifies the bundle checksum before loading the corresponding files. An episode
+marked as collected from a modified working tree stops by default. Use
+`--allow-dirty-source` to compare it with the clean commit. The JSON report
+labels that result as a diagnostic comparison. An existing installation can
+be selected with `--toolchain`, `--lab` and `--overlay`. The toolchain check
+validates the packages, Lab commit and the recorded solver patch before replay.
+
+### Verified issue #18 examples
+
+Each linked JSON report comes from the command above run in a separate process
+on an RTX 4090 (driver 580.196.07), with the recorded capture mode and zero
+extra hold steps. We used a preinstalled Isaac Sim 6.0.1 SDK, pinned Isaac Lab
+at `ffff603eafc6b74264a5261cc0183d6a65390d78`, and rebuilt the recorded
+solver overlay from public wheels. The simulator had no network access or
+access to a collector checkout. Each example started with an empty scene-asset
+cache and the original `replay.zarr.zip` from the
+[pinned dataset revision](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/7e19e2675464ebff9742923b20267e5af5ad645e/newton_wuji2).
+
+| Public example | Schema | Executed steps | First success (recorded / replayed) | Report |
+| --- | ---: | ---: | ---: | --- |
+| t09 peg insertion, demo 5 | 4 | 336 | 335 / 335 | [B03](newton-wuji2-physics-reports/t09.json) |
+| t14 mouse click, demo 27 | 3 | 96 | 95 / 95 | [C05](newton-wuji2-physics-reports/t14.json) |
+| t26 fruit in bucket, demo 1 (pear) | 3 | 134 | 133 / 133 | [A01](newton-wuji2-physics-reports/t26.json) |
+
+All three had zero trajectory state writes and zero maximum joint-velocity
+and task-body position errors. For B03, the canonical task MJCF and its 37
+referenced assets matched the recording. C05 matched the full recorded physics
+configuration. A01 differed in its NumPy
+version, and B03 differed in NumPy and its generated USD cache hashes. The
+reports expose these differences through `physics_config_match`. The same-GPU-model
+results cover the three named episodes. The published archives for the 600
+episodes in these three tasks contain no cross-GPU acceptance reports.
+
 ## Render the three camera videos
 
 Use Linux, an NVIDIA RTX GPU, **Isaac Sim 5.1** and **Isaac Lab 2.3.2**. The
@@ -136,6 +222,20 @@ disable denoising and label the output as this validated profile. The cloud
 acceptance environment used driver 570.153.02 and its matching `nvoptix.bin`.
 
 ## Maintainer commands
+
+To rebuild the physics bundle from a collector clone containing the historical
+Git objects and their LFS data, run the following command in the public checkout.
+The exporter writes the ZIP and its SHA256 receipt to the output directory.
+Regenerate the public supplement against the same HandsOn base commit. The
+replay entry verifies the digest in `scripts/newton_wuji2/physics_runtime.sha256`.
+
+```bash
+python3 scripts/newton_wuji2/build_physics_runtime.py \
+  --collector /path/to/collector --output-dir ./dist
+python3 scripts/newton_wuji2/pack_physics_supplement.py \
+  --bundle ./dist/handson-newton-wuji2-physics-v1.zip \
+  --public-commit d78ebd8b8a0dd25b6f530415213a843a451ecf85
+```
 
 ```bash
 python scripts/newton_wuji2/select_shortest.py \
