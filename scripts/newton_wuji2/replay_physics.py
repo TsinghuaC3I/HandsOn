@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Replay a published Newton/Wuji2 A01, B03 or C05 episode in a fresh simulator."""
+"""Physically replay a published HandsOn Newton/Wuji2 episode in a fresh simulator."""
 
 import argparse
+from contextlib import ExitStack
+import hashlib
 import json
 import math
 import os
@@ -15,10 +17,9 @@ import zipfile
 from pathlib import Path
 
 
-TASK_MARKERS = {
-    "a01_fruit_to_bucket": "DATASET_NEWTON_V1.json",
-    "b03_peg_in_socket": "DATASET_NEWTON_CROSS_GPU_V2.json",
-    "c05_move_mouse_click": "DATASET_NEWTON_V1.json",
+GENERATION_MARKERS = {
+    "nvidia_newton_v1": "DATASET_NEWTON_V1.json",
+    "nvidia_newton_cross_gpu_v2": "DATASET_NEWTON_CROSS_GPU_V2.json",
 }
 
 
@@ -41,9 +42,11 @@ def episode_metadata(episode, allow_dirty):
     meta = read_object(episode / "collection_meta.json")
     recording = manifest["recording"]
     task = manifest["task"]["name"]
-    if task not in TASK_MARKERS:
-        raise ValueError(f"Unsupported task {task!r}. Supported tasks: {', '.join(TASK_MARKERS)}")
-    marker = read_object(episode / TASK_MARKERS[task])
+    generation = recording.get("dataset_generation")
+    marker_name = GENERATION_MARKERS.get(generation)
+    if not marker_name or recording.get("dataset_marker_file", marker_name) != marker_name:
+        raise ValueError(f"Unrecognized Newton recording generation or marker: {generation!r}")
+    marker = read_object(episode / marker_name)
     if (manifest.get("format") != "dexjoco.replay_manifest"
             or recording["sim_backend"] != "isaacsim_newton" or recording["hand_type"] != "wuji2"
             or meta["task_name"] != task or not isinstance(meta.get("episode_id"), str)
@@ -55,20 +58,28 @@ def episode_metadata(episode, allow_dirty):
             if name in source and source[name] != meta[name]:
                 raise ValueError(f"Recorded {name} differs from collection_meta.json")
     identity = manifest["software"]["git"]
-    if not re.fullmatch(r"[0-9a-f]{40}", identity["commit"]):
-        raise ValueError("Expected a full collector commit in replay_manifest.json")
-    if type(identity.get("dirty")) is not bool:
+    commit = identity["commit"]
+    if commit is not None and (not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit)):
+        raise ValueError("Invalid collector commit in replay_manifest.json")
+    if commit is not None and type(identity.get("dirty")) is not bool:
         raise ValueError("Missing collector worktree provenance")
+    if commit is None and (identity.get("status") != "unavailable" or identity.get("dirty") is not None):
+        raise ValueError("Inconsistent provenance for missing collector commit")
     if identity["dirty"] and not allow_dirty:
         raise ValueError("This recording used a modified collector worktree. Pass --allow-dirty-source "
                          "to compare it against the clean commit in the bundle.")
     environment = schema["environment_schema"]
     if environment.get("name") != "dexjoco.b03_newton_ground_truth" or environment["version"] not in (3, 4):
         raise ValueError("Expected Newton ground-truth schema v3 or v4")
-    for name in ("newton_robot_joint_position", "newton_task_rigid_body_state", "newton_substep_robot_joint_target"):
-        if environment.get("fields", {}).get(name, {}).get("physical_replay") is not True:
+    fields = environment["fields"]
+    for name in ("newton_robot_joint_position", "newton_substep_robot_joint_target"):
+        if fields.get(name, {}).get("physical_replay") is not True:
             raise ValueError(f"Missing physical trace comparison for {name}")
-    for name, spec in environment["fields"].items():
+    if not any(fields.get(name, {}).get("physical_replay") is True for name in (
+        "newton_task_rigid_body_state", "newton_task_articulation_root_state"
+    )):
+        raise ValueError("Missing physical trace comparison for task bodies or articulations")
+    for name, spec in fields.items():
         if not isinstance(spec, dict) or spec.get("physical_replay") is not True:
             continue
         limits = [spec.get("replay_atol", 0), *(spec.get("replay_tolerance") or {}).values()]
@@ -82,6 +93,27 @@ def episode_metadata(episode, allow_dirty):
         raise ValueError("Invalid or conflicting recorded target labels")
     recording["target_label"] = label
     return manifest, schema, meta
+
+
+def recorded_source(episode, manifest, meta, collection):
+    """Resolve recordings exported from a frozen source tree with no .git directory."""
+    identity = manifest["software"]["git"]
+    if identity["commit"] is not None:
+        return identity["commit"], None
+    task = manifest["task"]["name"]
+    pins = collection["verified_sources"].get(task, {})
+    if not pins:
+        raise ValueError(f"No published source receipt for {task}")
+    receipt = read_object(episode / "fourfinger_verified.json")
+    provenance = receipt["provenance"]
+    digest = provenance["source_manifest_sha256"]
+    commit = pins.get(digest)
+    if (not commit or commit != provenance.get("source_commit") or receipt.get("status") != "accepted"
+            or receipt.get("saved_action_exactly_executed") is not True
+            or receipt.get("frames") != meta["step_count"]
+            or receipt.get("seed") != manifest["recording"]["episode_reset_seed"]):
+        raise ValueError("Frozen source receipt does not match the published source and recording")
+    return commit, digest
 
 
 def unpack_zarr(archive, destination):
@@ -133,8 +165,12 @@ def prepare_episode(episode, stage, manifest, schema):
         raise ValueError("The recording does not contain the recorded success flags")
     # Inspect metadata before Zarr instantiates codecs from the downloaded store.
     # Published physics arrays are numeric and use unfiltered Blosc or raw chunks.
+    checked_fields = ("newton_", "dq_", "mobile_", "kitchen_")
+    schema_fields = schema["environment_schema"]["fields"]
     for metadata in data.glob("*/.zarray"):
-        if metadata.parent.name != "succeed" and not metadata.parent.name.startswith(("newton_", "next_newton_")):
+        field = metadata.parent.name.removeprefix("next_")
+        if (field != "succeed" and not field.startswith(checked_fields)
+                and schema_fields.get(field, {}).get("physical_replay") is not True):
             continue
         spec = read_object(metadata)
         compressor = spec.get("compressor")
@@ -142,6 +178,27 @@ def prepare_episode(episode, stage, manifest, schema):
                 or spec.get("filters") not in (None, []) or spec.get("dimension_separator") not in (None, ".", "/")
                 or compressor is not None and (not isinstance(compressor, dict) or compressor.get("id") != "blosc")):
             raise ValueError(f"Unsupported dtype or codec on recorded physics array {metadata.parent.name!r}")
+
+
+def stage_table_appearance(episode, stage, manifest):
+    appearance = manifest.get("assets", {}).get("table_appearance")
+    if not appearance:
+        return
+    root = Path("replay_assets/table_material")
+    layer = Path(appearance["layer"])
+    textures = appearance["textures"]
+    if layer.parent != root or any(Path(name).name != name for name in textures):
+        raise ValueError("Expected episode-local table materials")
+    for relative in [layer, *(root / name for name in textures)]:
+        source = (episode / relative).resolve(strict=True)
+        if not source.is_relative_to(episode.resolve()) or not source.is_file():
+            raise ValueError(f"Invalid episode material: {relative}")
+        target = stage / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+        digest = appearance["sha256"] if relative == layer else textures[relative.name]
+        if hashlib.sha256(target.read_bytes()).hexdigest() != digest:
+            raise ValueError(f"Recorded table asset checksum mismatch: {relative}")
 
 
 def passed(report, revision, expected_steps):
@@ -176,7 +233,7 @@ def write_report(path, data):
 
 
 def run(args):
-    from physics_runtime import PIN, SUPPORTED_REVISIONS, materialize
+    from physics_runtime import COLLECTION, PIN, SUPPORTED_REVISIONS, materialize
     from physics_toolchain import command
 
     episode = args.episode.expanduser().resolve()
@@ -185,28 +242,80 @@ def run(args):
     if destination.is_relative_to(episode):
         raise ValueError("Choose a report destination outside the input episode")
     manifest, schema, meta = episode_metadata(episode, args.allow_dirty_source)
-    revision = manifest["software"]["git"]["commit"]
     task = manifest["task"]["name"]
+    if COLLECTION["tasks"].get(task, {}).get("dataset_generation") != manifest["recording"]["dataset_generation"]:
+        raise ValueError(f"No released {task} physics runtime for this dataset generation")
+    revision, receipt_digest = recorded_source(episode, manifest, meta, COLLECTION)
     if task not in SUPPORTED_REVISIONS.get(revision, ()):
         raise ValueError(f"No released {task} physics runtime for collector commit {revision}")
     cache = args.cache.expanduser().resolve()
     if cache.is_relative_to(episode):
         raise ValueError("Choose a runtime cache outside the input episode")
+    render_dir = args.render_dir
+    if args.render:
+        render_dir = report_base / "physics-replay-videos" / episode.name
+    if render_dir is not None:
+        render_dir = render_dir.expanduser().resolve()
+        if render_dir.is_relative_to(episode) or destination.is_relative_to(render_dir):
+            raise ValueError("Choose a separate video directory outside the input episode")
+        if render_dir.exists() and (not render_dir.is_dir() or any(render_dir.iterdir())):
+            raise ValueError(f"Video output already contains files: {render_dir}")
     source = materialize(args.bundle.expanduser().resolve(), revision, cache)
     bundle_sha256 = PIN.read_text(encoding="ascii").split()[0]
-    with tempfile.TemporaryDirectory(prefix="handson-episode-") as temporary:
+    with ExitStack() as staging:
+        temporary = staging.enter_context(tempfile.TemporaryDirectory(prefix="handson-episode-"))
         tmp = Path(temporary)
         stage = tmp / "episode"
         prepare_episode(episode, stage, manifest, schema)
         driver_report = tmp / "result.json"
-        argv, env = command(source, [str(source / "scripts/physics_replay.py"), str(stage),
-                                     "--report", str(driver_report), "--extend-steps", "0"],
-                            toolchain=args.toolchain, overlay=args.overlay, lab=args.lab)
+        driver_args = [str(source / "scripts/physics_replay.py"), str(stage),
+                       "--report", str(driver_report), "--extend-steps", "0"]
+        appearance = manifest.get("assets", {}).get("table_appearance") or {}
+        pbr_colors = [name for name in appearance.get("textures", {}) if name.endswith("_2K-JPG_Color.jpg")]
+        if render_dir is not None or pbr_colors:
+            stage_table_appearance(episode, stage, manifest)
+        if pbr_colors:
+            if len(pbr_colors) != 1 or not re.fullmatch(r"[a-f0-9]{12}_.+", pbr_colors[0]):
+                raise ValueError("Expected one archived ambientCG color map")
+            table_receipt = tmp / "table-selection.json"
+            driver_args[:0] = [str(Path(__file__).with_name("physics_driver_adapter.py")), str(table_receipt)]
+        if render_dir is not None:
+            render_dir.parent.mkdir(parents=True, exist_ok=True)
+            staged_videos = Path(staging.enter_context(tempfile.TemporaryDirectory(
+                dir=render_dir.parent, prefix=".handson-videos-")))
+            driver_args.extend(["--render-dir", str(staged_videos)])
+        argv, env = command(source, driver_args, toolchain=args.toolchain, overlay=args.overlay, lab=args.lab,
+                            numpy_version=manifest["software"].get("numpy"))
+        # Scene conversion writes USD and mesh aliases. Each process needs its
+        # own writable cache even when many episodes share the same Git source.
+        env["DEXJOCO_ISAACLAB_CACHE"] = str(tmp / "scene-cache")
+        background = manifest.get("environment", {}).get("variables", {}).get("DEXJOCO_BACKGROUND_MODE")
+        if background == "off":
+            env["DEXJOCO_BACKGROUND_MODE"] = background
         result = subprocess.run(argv, cwd=source, env=env)
         if driver_report.exists():
             report = read_object(driver_report, simulator_report=True)
         else:
             report = {"error": f"Simulator exited {result.returncode} before writing its report"}
+        if pbr_colors:
+            chosen = read_object(table_receipt) if table_receipt.exists() else {}
+            expected_color = pbr_colors[0].split("_", 1)[1]
+            report["table_color_selections"] = chosen
+            report["recorded_table_color"] = expected_color
+            report["table_selection_match"] = bool(chosen) and all(
+                chosen.get(binding) == expected_color for binding in appearance["bindings"]
+            )
+        if render_dir is not None:
+            videos = report.setdefault("videos", {})
+            frames = videos.get("frames", {})
+            report["videos_complete"] = all(
+                frames.get(view) == meta["step_count"] and (staged_videos / f"{view}.mp4").is_file()
+                and (staged_videos / f"{view}.mp4").stat().st_size > 0 for view in ("main", "wrist_left", "wrist_right")
+            )
+            videos.pop("dir", None)
+            if report["videos_complete"]:
+                staged_videos.replace(render_dir)
+                videos["dir"] = str(render_dir)
     report["demo"] = str(episode)
     report["episode_id"] = meta["episode_id"]
     report["runtime_bundle_sha256"] = bundle_sha256
@@ -214,11 +323,19 @@ def run(args):
     report["recorded_target_label"] = manifest["recording"]["target_label"]
     report["collector_worktree_dirty"] = manifest["software"]["git"]["dirty"]
     report["certification_eligible"] = False
-    report["verification_mode"] = (
-        "clean_commit_comparison_for_modified_recording" if report["collector_worktree_dirty"]
-        else "recorded_commit_open_loop"
-    )
+    if receipt_digest:
+        report["source_manifest_sha256"] = receipt_digest
+        report["verification_mode"] = "recorded_frozen_source_open_loop"
+    else:
+        report["verification_mode"] = (
+            "clean_commit_comparison_for_modified_recording" if report["collector_worktree_dirty"]
+            else "recorded_commit_open_loop"
+        )
     report["passed"] = result.returncode == 0 and passed(report, revision, meta["step_count"])
+    if pbr_colors:
+        report["passed"] = report["passed"] and report["table_selection_match"]
+    if render_dir is not None:
+        report["passed"] = report["passed"] and report["videos_complete"]
     write_report(destination, report)
     status = "PASS" if report["passed"] else "FAIL"
     print(f"{status} {meta['episode_id']} ({report['verification_mode']}) -> {destination}", flush=True)
@@ -237,6 +354,9 @@ def main(argv=None):
     parser.add_argument("--overlay", type=Path, help="pinned Newton/Warp overlay directory")
     parser.add_argument("--lab", type=Path, help="pinned Isaac Lab source directory")
     parser.add_argument("--report", type=Path, help="JSON result (default: ./physics-replay-reports/)")
+    video = parser.add_mutually_exclusive_group()
+    video.add_argument("--render-dir", type=Path, help="write the three physical replay MP4s into a new or empty directory")
+    video.add_argument("--render", action="store_true", help="write videos to ./physics-replay-videos/EPISODE/")
     parser.add_argument("--allow-dirty-source", action="store_true",
                         help="compare a modified-worktree recording with the archived clean revision")
     args = parser.parse_args(argv)

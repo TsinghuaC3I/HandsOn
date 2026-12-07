@@ -1,10 +1,20 @@
 # Asset credits for Newton/Wuji2 physical replay
 
-The physics runtime reconstructs the collector's file layout from
-hash-verified files. The task mesh and texture families below already have
-matching blobs in the public HandsOn checkout. The third-party terms apply to
-those files when used with the replay code.
+The physics runtime reconstructs each recording-era scene from hash-verified
+files. Tasks can use both MJCF and USD assets. The original licensing and
+attribution terms apply to the meshes, materials and textures in those scenes.
 [HandsOn asset tree](https://github.com/TsinghuaC3I/HandsOn/tree/d78ebd8b8a0dd25b6f530415213a843a451ecf85/handson/handson/sim/envs/xmls)
+
+The public HandsOn USD asset directories and task packages carry additional
+notices for the articulated objects, kitchen props and benchmark scenes used
+by the other recordings. For example, the door task includes the Helindu door
+handle license, and the sink task includes credits for its brush, dispenser,
+bottle and sponge. Scene placement and collision geometry depend on the
+collector revision listed for the episode.
+[USD scenes](https://github.com/TsinghuaC3I/HandsOn/tree/d78ebd8b8a0dd25b6f530415213a843a451ecf85/handson/handson/sim/envs/usd) ·
+[Door assets](https://github.com/TsinghuaC3I/HandsOn/tree/d78ebd8b8a0dd25b6f530415213a843a451ecf85/taskdev/tasks/p0_02_hold_lever_open_latched_door/assets) ·
+[Sink assets](https://github.com/TsinghuaC3I/HandsOn/tree/d78ebd8b8a0dd25b6f530415213a843a451ecf85/taskdev/tasks/bench320_hs005_sink_bottle_stabilized_scrub/assets) ·
+[HandsOn notice](https://github.com/TsinghuaC3I/HandsOn/blob/d78ebd8b8a0dd25b6f530415213a843a451ecf85/NOTICE)
 
 | Asset | Source and modifications |
 | --- | --- |

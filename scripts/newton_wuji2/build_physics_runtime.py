@@ -10,6 +10,7 @@ import posixpath
 import re
 import subprocess
 import tempfile
+from functools import lru_cache
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
@@ -20,9 +21,10 @@ from physics_runtime import A01, B03, C05, BUNDLE_NAME, SUPPORTED_REVISIONS, str
 XML = "dexjoco/dexjoco/sim/envs/xmls/"
 DRIVER = "scripts/newton_wuji2_physical_replay.py"
 FALLBACK_DRIVER = "fa9c9275813163e745d215cf1da2e5e9627d5b98"
-TASK_XML = {A01: "ycb_tasks", B03: "b03_peg_in_socket", C05: "monitor_mouse"}
 SCRIPTS = {
     "scripts/run_newton_gpu_to_gpu.sh",
+    "scripts/newton_wuji2_box_texture.py",
+    "scripts/install_table_materials.py",
     "scripts/record_demos_zarr.py",
     "scripts/replay_b03_newton_physics.py",
     "scripts/install_newton_gpu_to_gpu_overlay.sh",
@@ -80,13 +82,80 @@ def select(path, tasks):
     return False
 
 
+@lru_cache(maxsize=8192)
+def module_imports(repo, oid, name):
+    """Resolve collector Python imports without executing the historical module."""
+    eager, deferred = set(), set()
+    package = name.rsplit("/", 1)[0].split("/")
+    source = ast.parse(git(repo, "cat-file", "blob", oid))
+    pending = [(source, False)]
+    while pending:
+        node, lazy = pending.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            lazy = True
+        pending.extend((child, lazy) for child in ast.iter_child_nodes(node))
+        result = deferred if lazy else eager
+        if isinstance(node, ast.ImportFrom):
+            if node.level:
+                base = package[:len(package) - node.level + 1]
+                if node.module:
+                    base = [*base, *node.module.split(".")]
+            elif (node.module or "").startswith("dexjoco."):
+                base = ["dexjoco", *node.module.split(".")]
+            else:
+                continue
+            result.add("/".join(base))
+            result.update("/".join([*base, alias.name]) for alias in node.names)
+        elif isinstance(node, ast.Import):
+            result.update("dexjoco/" + alias.name.replace(".", "/") for alias in node.names
+                          if alias.name.startswith("dexjoco."))
+    return eager, deferred
+
+
 def runtime_sources(repo, commit, entries, tasks, modules):
-    # The archive grants access only to code used by these replay paths. The
-    # list includes eager imports of the original collector's shared scene.
     selected = set(modules["shared"])
     for task in tasks:
-        selected.update(modules[task])
+        selected.update(modules.get(task, ()))
     paths = {"dexjoco/dexjoco/" + relative for relative in selected}
+    package = "dexjoco/dexjoco/"
+    task_dirs = tuple(package + "tasks/" + task + "/" for task in tasks)
+    paths.update(p for p in entries if p.startswith(task_dirs) and p.endswith(".py"))
+    # The collector task registry imports its configurations lazily. Follow each
+    # selected task's physical factory, shared bases and scene setup modules.
+    shared = {package + name for name in modules["shared"]}
+    pending = [(p, p.startswith(task_dirs) or p not in shared) for p in paths if p in entries]
+    visited = set()
+    physical_packages = tuple(package + suffix for suffix in (
+        "sim/isaaclab/", "sim/isaacsim/", "runtime/", "tasks/", "data/"))
+    while pending:
+        name, factory = pending.pop()
+        if (name, factory) in visited:
+            continue
+        visited.add((name, factory))
+        eager, deferred = module_imports(repo, entries[name][1], name)
+        # Task factories and their derived environments also load backend and
+        # evaluator modules at run time. Shared scene modules have independent
+        # optional branches for other tasks; follow their eager dependencies.
+        dependencies = set(eager)
+        # The underlying Newton scene defers Warp kernels, tactile readback,
+        # contact reduction and other backend features until the first step.
+        dependencies.update(stem for stem in deferred if stem.startswith((
+            package + "sim/isaaclab/newton_", package + "data/newton_")))
+        if factory:
+            dependencies.update(stem for stem in deferred if stem.startswith(physical_packages))
+        for stem in dependencies:
+            for filename in (stem + ".py", stem + "/__init__.py"):
+                if filename not in entries:
+                    continue
+                child_factory = factory and (filename not in shared or filename.startswith(task_dirs))
+                pending.append((filename, child_factory))
+                if filename not in paths:
+                    paths.add(filename)
+                    for folder in Path(filename).parents:
+                        init = str(folder / "__init__.py")
+                        if init in entries and init not in paths:
+                            paths.add(init)
+                            pending.append((init, False))
     # The recording identity hashes some files without importing them. Use
     # the exact list from this revision to preserve the recorded fingerprint.
     identity = "dexjoco/dexjoco/sim/isaaclab/newton_determinism.py"
@@ -108,12 +177,100 @@ def runtime_sources(repo, commit, entries, tasks, modules):
     return paths.intersection(entries)
 
 
+@lru_cache(maxsize=2048)
+def scene_literals(repo, oid):
+    # Scene keys declared directly in a historical registry take precedence
+    # over the families it imports for B320, long-horizon and articulated tasks.
+    data = git(repo, "cat-file", "blob", oid)
+    tree = ast.parse(data)
+    result = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Dict):
+            for key, value in zip(node.keys, node.values):
+                if (isinstance(key, ast.Constant) and isinstance(key.value, str)
+                        and isinstance(value, ast.Constant) and isinstance(value.value, str)
+                        and value.value.endswith("_wuji1.xml")):
+                    result[key.value] = value.value
+    return result
+
+
+def task_scene(repo, entries, task):
+    prefix = "dexjoco/dexjoco/sim/isaaclab/"
+    for module in ("task_preview", "d_collection_scene", "b320_bimanual_scene"):
+        entry = entries.get(prefix + module + ".py")
+        if entry and task in (scenes := scene_literals(repo, entry[1])):
+            return scenes[task]
+    if task == "b320_low_compression_carton_carry":
+        name = "b320_bc004_carton_carry"
+        if XML + f"arena_arm_hand_{name}_rokae_wuji1.xml" not in entries:
+            name = "b320_bimanual_benchmark"
+    elif task.startswith("b320_"):
+        name = "b320_bimanual_benchmark"
+    elif task.startswith(("d06_", "d09_")):
+        name = "d_long_horizon"
+    elif task.startswith(("g08_", "g10_")):
+        name = "lw_native_articulation"
+    elif task.startswith("g02_"):
+        name = "g02_repair_close_device"
+    else:
+        raise ValueError(f"Unknown historical physics scene for {task}")
+    return f"arena_arm_hand_{name}_rokae_wuji1.xml"
+
+
+def scene_assets(tasks):
+    """USD scenes and task-local resources resolved at runtime outside MJCF."""
+    usd = "dexjoco/dexjoco/sim/envs/usd/"
+    prefixes = set()
+    for task in tasks:
+        local = task.replace("b320_as019_", "bench320_as019_")
+        owner = "taskdev/tasks/" + local + "/"
+        prefixes.update((owner + "assets/", owner + "scene/", owner + "scene_contract.py",
+                         owner + "scene_runtime.py", owner + "scene_manifest.json",
+                         "dexjoco/dexjoco/sim/isaaclab/usd/" + task + "/"))
+        if task.startswith("b320_") and not task.startswith(("b320_as0", "b320_hs005")):
+            prefixes.add(usd + "b320_bimanual_benchmark/")
+        if task in ("b320_cup_stabilized_faucet_open", "b320_hs005_sink_bottle_stabilized_scrub"):
+            hs005 = "taskdev/tasks/bench320_hs005_sink_bottle_stabilized_scrub/"
+            prefixes.update((hs005 + "assets/", hs005 + "scene/"))
+        if task == "b320_dual_drawer_synchronized_open":
+            prefixes.update((usd + "b320_bc017_wooden_drawer/", "taskdev/tasks/bench320_fu001_synchronized_double_cabinet_open/assets/"))
+        if task.startswith(("g08_", "g10_")):
+            prefixes.add(usd + "lw_native_articulation/")
+        if task.startswith("g02_"):
+            prefixes.add(usd + "g02_repair_close_device/")
+        if task.startswith("d09_"):
+            prefixes.add(XML + "assets/d09_prepare_coffee/")
+        if task.startswith("bench320_fu006_"):
+            prefixes.add(XML + "assets/bench320_fu006/")
+    return tuple(prefixes)
+
+
+
+def is_scene_resource(path):
+    basename = Path(path).name.lower()
+    # Source mesh folders sometimes contain the only original attribution.
+    if re.match(r"(?:licen[cs]es?|copying|copyright|notices?|credits?|attributions?|authors?)(?:[._ -]|$)", basename):
+        return True
+    # B320 and LW verify the complete nested bundle against their own per-file
+    # or directory hashes, including source meshes and exporter thumbnails.
+    if path.startswith("dexjoco/dexjoco/sim/envs/usd/"):
+        return True
+    if path.endswith("/source/painted_wooden_cabinet_4k.gltf.zip"):
+        return True  # FU001 also checks the hash of its CC0 source archive.
+    parts = Path(path).parts
+    return (not {".thumbs", "previews", "source", "__pycache__"}.intersection(parts)
+            and not path.lower().endswith((".blend", ".blend1", ".step", ".stp")))
+
 def xml_closure(repo, entries, tasks, parsed):
     """Resolve MJCF references in the selected scene and the source robot templates."""
     # Every recording includes the B03 transition fingerprint, even for A01 and C05.
     scenes = sorted(set(tasks) | {B03})
-    pending = [XML + f"arena_arm_hand_{TASK_XML[task]}_rokae_wuji{hand}.xml"
-               for task in scenes for hand in (1, 2)]
+    pending = []
+    for task in scenes:
+        name = task_scene(repo, entries, task)
+        if XML + name not in entries:
+            raise ValueError(f"Missing source scene {name} for {task}")
+        pending.extend((XML + name, XML + name.replace("_wuji1.xml", "_wuji2.xml")))
     pending.extend(XML + f"rokae_wuji{hand}_{part}.xml"
                    for hand in (1, 2) for part in ("left", "right", "bimanual"))
     seen = set()
@@ -160,7 +317,7 @@ def put(archive, name, data):
     archive.writestr(info, data, compress_type=ZIP_DEFLATED, compresslevel=1)
 
 
-def build(repo, lfs, output):
+def build(repo, lfs, output, selected_revisions=None):
     public = Path(__file__).resolve().parents[2]
     notices = {f"notices/HandsOn/{p}": git(public, "show", "HEAD:" + p) for p in PUBLIC_NOTICES}
     asset_notice = "docs/newton-wuji2-physics-assets.md"
@@ -176,13 +333,16 @@ def build(repo, lfs, output):
             return digest
 
         notice_files = {p: [add(data), 0o644] for p, data in notices.items()}
-        for commit, tasks in sorted(SUPPORTED_REVISIONS.items()):
+        for commit, tasks in sorted((SUPPORTED_REVISIONS if selected_revisions is None else selected_revisions).items()):
             entries = git_tree(repo, commit)
             paths = {p for p in entries if select(p, tasks)}
+            asset_roots = scene_assets(tasks)
+            paths.update(p for p in entries if p.startswith(asset_roots) and is_scene_resource(p))
             paths.update(runtime_sources(repo, commit, entries, tasks, modules))
             paths.update(xml_closure(repo, entries, tasks, parsed))
             paths.update(p for p in ("dexjoco/dexjoco/runtime/nvidia_egl_vendor.json",
                                      "dexjoco/dexjoco/sim/background_catalog.json",
+                                     "dexjoco/dexjoco/sim/table_material_catalog.json",
                                      "contracts/dexjoco_actual_eef52_v1.json") if p in entries)
             files = notice_files.copy()
             for name in sorted(paths):
@@ -200,7 +360,10 @@ def build(repo, lfs, output):
                             raise ValueError(f"Damaged LFS object for {name}")
                     blobs[blob] = add(data)
                 files[name] = [blobs[blob], mode]
-            driver_commit = commit if B03 in tasks else FALLBACK_DRIVER
+            driver_commit = commit if DRIVER in entries else FALLBACK_DRIVER
+            texture = "scripts/newton_wuji2_box_texture.py"
+            if texture not in files:
+                files[texture] = [add(git(repo, "show", FALLBACK_DRIVER + ":" + texture)), 0o644]
             driver = git(repo, "show", driver_commit + ":" + DRIVER).decode()
             files["scripts/physics_replay.py"] = [add(adapt_driver(driver, commit).encode()), 0o755]
             revisions[commit] = {"tasks": tasks, "driver_source_revision": driver_commit, "files": files}

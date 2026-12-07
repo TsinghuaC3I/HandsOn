@@ -1,6 +1,7 @@
 """Check the external physics stack and build the recorded replay process environment."""
 
 import argparse
+import fcntl
 import hashlib
 import importlib.metadata
 import importlib.util
@@ -8,10 +9,12 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 
 
 REPO = Path(__file__).resolve().parents[2]
 LAB_COMMIT = "ffff603eafc6b74264a5261cc0183d6a65390d78"
+RECORDED_NUMPY = ("2.3.1", "2.5.3", "2.5.4")
 PACKAGES = {
     "isaacsim": "6.0.1.0",
     "isaaclab": "6.1.14",
@@ -76,7 +79,7 @@ def _environment(source_tree, lab, overlay):
     return env
 
 
-def _probe(origin_roots):
+def _probe(origin_roots, numpy_version=None):
     """Executed by the same Python and with the same module search path as replay."""
     if sys.version_info[:2] != (3, 12):
         raise ValueError(f"Isaac Sim 6.0.1 requires Python 3.12; found {sys.version.split()[0]}")
@@ -84,6 +87,11 @@ def _probe(origin_roots):
         actual = importlib.metadata.version(name)
         if actual != expected:
             raise ValueError(f"{name}: expected {expected}, found {actual}")
+    if numpy_version:
+        import numpy
+        if numpy.__version__ != numpy_version:
+            raise ValueError(f"Recording requires NumPy {numpy_version}, found {numpy.__version__}. "
+                             "Run bash scripts/install_newton_gpu_to_gpu_overlay.sh --recorded-physics")
     for name, root in origin_roots.items():
         spec = importlib.util.find_spec(name)
         if not spec or not spec.origin or not Path(spec.origin).resolve().is_relative_to(root):
@@ -96,7 +104,35 @@ def _probe(origin_roots):
                              "bash scripts/install_newton_gpu_to_gpu_overlay.sh --recorded-physics")
 
 
-def command(source_tree, argv, *, toolchain=None, overlay=None, lab=None):
+def _check_numpy(python, version, directory):
+    env = dict(os.environ, PYTHONPATH=str(directory), PYTHONNOUSERSITE="1")
+    code = ("import numpy, pathlib, sys\n"
+            "if numpy.__version__ != sys.argv[1] or not pathlib.Path(numpy.__file__).resolve().is_relative_to(sys.argv[2]):\n"
+            "    sys.exit(f'Unexpected NumPy {numpy.__version__} at {numpy.__file__}')")
+    subprocess.run([str(python), "-c", code, version, str(directory)], env=env, check=True)
+
+
+def install_recorded_numpy(toolchain, overlay):
+    """Install each recording-era NumPy wheel without replacing the SDK's copy."""
+    python = toolchain / "env/bin/python"
+    versions = overlay / "recorded-numpy"
+    versions.mkdir(parents=True, exist_ok=True)
+    with (versions / ".install.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        for version in RECORDED_NUMPY:
+            destination = versions / version
+            if destination.exists():
+                _check_numpy(python, version, destination)
+                continue
+            with tempfile.TemporaryDirectory(dir=versions) as stage:
+                target = Path(stage) / "wheel"
+                subprocess.run([str(python), "-m", "pip", "install", "--only-binary=:all:", "--no-deps",
+                                "--target", str(target), "numpy==" + version], check=True)
+                _check_numpy(python, version, target)
+                target.rename(destination)
+
+
+def command(source_tree, argv, *, toolchain=None, overlay=None, lab=None, numpy_version=None):
     """Return (argv, environment) after a lightweight qualification in the target interpreter."""
     toolchain, overlay, lab = _paths(toolchain, overlay, lab)
     python = toolchain / "env/bin/python"
@@ -112,6 +148,12 @@ def command(source_tree, argv, *, toolchain=None, overlay=None, lab=None):
                          "bash scripts/install_newton_gpu_to_gpu_overlay.sh --recorded-physics")
     source_tree = Path(source_tree).resolve() if source_tree else None
     env = _environment(source_tree, lab, overlay)
+    if numpy_version is not None:
+        if numpy_version not in RECORDED_NUMPY:
+            raise ValueError(f"Unknown recorded NumPy version {numpy_version!r}")
+        numpy_root = overlay / "recorded-numpy" / numpy_version
+        if numpy_root.is_dir():
+            env["PYTHONPATH"] = os.pathsep.join((str(numpy_root), env["PYTHONPATH"]))
     prefix = python.parent.parent.resolve()
     roots = {
         "isaaclab": lab / "source",
@@ -127,7 +169,8 @@ def command(source_tree, argv, *, toolchain=None, overlay=None, lab=None):
     }
     if source_tree:
         roots["dexjoco"] = source_tree / "dexjoco"
-    probe = [str(python), str(Path(__file__).resolve()), "--probe",
+    probe = [str(python), str(Path(__file__).resolve()),
+             *(["--numpy-version", numpy_version] if numpy_version else []), "--probe",
              *(f"{name}={root}" for name, root in roots.items())]
     checked = subprocess.run(probe, env=env, text=True, capture_output=True)
     if checked.returncode:
@@ -140,15 +183,22 @@ def main():
     parser.add_argument("--toolchain", type=Path)
     parser.add_argument("--overlay", type=Path)
     parser.add_argument("--lab", type=Path)
+    parser.add_argument("--install-recorded-numpy", action="store_true",
+                        help="prepare the three recording-era NumPy versions in the selected overlay")
+    parser.add_argument("--numpy-version", choices=RECORDED_NUMPY)
     parser.add_argument("--probe", nargs="+", help=argparse.SUPPRESS)
     args = parser.parse_args()
     try:
         if args.probe:
-            _probe({key: Path(value) for key, value in (item.split("=", 1) for item in args.probe)})
+            _probe({key: Path(value) for key, value in (item.split("=", 1) for item in args.probe)},
+                   args.numpy_version)
         else:
-            command(None, [], toolchain=args.toolchain, overlay=args.overlay, lab=args.lab)
+            toolchain, overlay, lab = _paths(args.toolchain, args.overlay, args.lab)
+            command(None, [], toolchain=toolchain, overlay=overlay, lab=lab, numpy_version=args.numpy_version)
+            if args.install_recorded_numpy:
+                install_recorded_numpy(toolchain, overlay)
             print("Recorded Newton + Wuji2 toolchain ready.")
-    except (ValueError, OSError, importlib.metadata.PackageNotFoundError) as exc:
+    except (ValueError, OSError, subprocess.CalledProcessError, importlib.metadata.PackageNotFoundError) as exc:
         parser.exit(1, f"{exc}\n")
 
 

@@ -41,7 +41,21 @@ class MaterializeTests(unittest.TestCase):
         self.assertEqual(first, second)
         driver = first / "scripts/physics_replay.py"
         self.assertEqual(driver.read_bytes(), self.payload)
-        self.assertEqual(driver.stat().st_mode & 0o777, 0o755)
+        self.assertEqual(driver.stat().st_mode & 0o777, 0o555)
+
+    def test_two_concurrent_collector_revisions_share_verified_bytes(self):
+        revisions = dict(list(runtime.SUPPORTED_REVISIONS.items())[:2])
+        name = "scripts/physics_replay.py"
+        index = {commit: {"tasks": tasks, "files": {name: [self.digest, 0o755]}}
+                 for commit, tasks in revisions.items()}
+        with ZipFile(self.bundle, "w") as archive:
+            archive.writestr("index.json", json.dumps({"format": 1, "revisions": index}))
+            archive.writestr("objects/" + self.digest, self.payload)
+        self.pin.write_text(hashlib.sha256(self.bundle.read_bytes()).hexdigest())
+        with ThreadPoolExecutor(2) as pool:
+            first, second = pool.map(lambda rev: runtime.materialize(self.bundle, rev, self.cache), revisions)
+        self.assertTrue((first / name).samefile(second / name))
+        self.assertEqual((first / name).stat().st_mode & 0o222, 0)
 
     def test_modified_zip_is_rejected_before_cache_reuse(self):
         self.extract()
@@ -57,7 +71,9 @@ class MaterializeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unexpected file"):
             self.extract()
         extra.unlink()
-        (root / "scripts/physics_replay.py").write_text("mutated")
+        driver = root / "scripts/physics_replay.py"
+        driver.chmod(0o755)
+        driver.write_text("mutated")
         with self.assertRaisesRegex(ValueError, "Modified physics cache"):
             self.extract()
 

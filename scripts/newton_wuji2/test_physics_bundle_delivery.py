@@ -46,6 +46,24 @@ class DeliveryTests(unittest.TestCase):
         prepare(self.result, root=self.root, delivery=self.delivery, pin=self.pin)
         self.assertEqual(self.result.read_bytes(), self.original.read_bytes())
 
+    def test_multiple_supplement_parts_roundtrip(self):
+        with ZipFile(self.original, "a") as bundle:
+            data = b"another historical revision"
+            put(bundle, "objects/" + hashlib.sha256(data).hexdigest(), data)
+        self.pin.write_text(hashlib.sha256(self.original.read_bytes()).hexdigest())
+        with (patch.object(packer, "git", return_value=b"a" * 40),
+              patch.object(packer, "git_tree", return_value={}), patch.object(packer, "PART_BYTES", 1)):
+            packer.pack(self.original, "HEAD", self.delivery, root=self.root)
+        self.assertGreater(json.loads((self.delivery / "recipe.json").read_text())["supplement_parts"], 1)
+        # Canonical bundles always finish with their index.
+        with ZipFile(self.original) as original, ZipFile(self.root / "ordered.zip", "w") as ordered:
+            for name in [n for n in original.namelist() if n != "index.json"] + ["index.json"]:
+                put(ordered, name, original.read(name))
+        expected = self.root / "ordered.zip"
+        self.pin.write_text(hashlib.sha256(expected.read_bytes()).hexdigest())
+        prepare(self.result, root=self.root, delivery=self.delivery, pin=self.pin)
+        self.assertEqual(self.result.read_bytes(), expected.read_bytes())
+
     def test_bad_output_checksum_preserves_existing_destination(self):
         self.pin.write_text("f" * 64)
         self.result.write_bytes(b"old release")

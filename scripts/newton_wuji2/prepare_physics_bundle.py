@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import tempfile
+from contextlib import ExitStack
 from pathlib import Path, PurePosixPath
 from zipfile import BadZipFile, ZipFile
 
@@ -18,6 +19,10 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 DELIVERY = HERE / "physics_bundle"
 HEX256 = re.compile(r"[0-9a-f]{64}")
+
+
+def supplement_name(part: int) -> str:
+    return "supplement.zip" if part == 1 else f"supplement-{part:02d}.zip"
 
 
 def public_file(root: Path, revision: str, name: str, expected: str) -> bytes:
@@ -58,19 +63,26 @@ def prepare(destination: Path, *, root: Path = ROOT, delivery: Path = DELIVERY,
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=destination.parent) as staging:
         candidate = Path(staging) / BUNDLE_NAME
-        with ZipFile(delivery / "supplement.zip") as extra, ZipFile(candidate, "w") as bundle:
+        with ExitStack() as volumes, ZipFile(candidate, "w") as bundle:
+            by_member = {}
+            for part in range(1, recipe.get("supplement_parts", 1) + 1):
+                archive = volumes.enter_context(ZipFile(delivery / supplement_name(part)))
+                for member in archive.namelist():
+                    if member in by_member:
+                        raise ValueError(f"Duplicate supplement member: {member}")
+                    by_member[member] = archive
             for digest, public_path in recipe["objects"]:
                 if not HEX256.fullmatch(digest):
                     raise ValueError(f"Invalid physics object ID: {digest}")
                 member = "objects/" + digest
                 if public_path is None:
-                    data = extra.read(member)
+                    data = by_member[member].read(member)
                 else:
                     data = public_file(root, revision, public_path, digest)
                 if hashlib.sha256(data).hexdigest() != digest:
                     raise ValueError(f"Physics object SHA256 mismatch: {public_path or member}")
                 put(bundle, member, data)
-            put(bundle, "index.json", extra.read("index.json"))
+            put(bundle, "index.json", by_member["index.json"].read("index.json"))
         with candidate.open("rb") as result:
             actual = stream_hash(result)
         if actual != expected:

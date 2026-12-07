@@ -3,10 +3,14 @@
     "__init__.py",
     "data/__init__.py",
     "data/b03_newton_validity.py",
+    "data/camera_info.py",
+    "data/canonical_videos.py",
     "data/newton_cross_gpu_certification.py",
+    "data/newton_tactile.py",
     "data/recording_origin_profile.py",
     "data/simplified_post_ik.py",
     "data/task_guidance.py",
+    "data/video_writer.py",
     "runtime/__init__.py",
     "runtime/benchmark_tasks.py",
     "runtime/collection_support.py",
@@ -14,9 +18,11 @@
     "runtime/project_paths.py",
     "sim/__init__.py",
     "sim/assembly_success.py",
+    "sim/background_projection.py",
     "sim/backgrounds.py",
     "sim/envs/__init__.py",
     "sim/envs/hand_specs.py",
+    "sim/envs/rokae_wuji_ik_replay/rokae.py",
     "sim/genesis/__init__.py",
     "sim/genesis/mjcf_assets.py",
     "sim/isaaclab/__init__.py",
@@ -25,10 +31,12 @@
     "sim/isaaclab/bc007_scene.py",
     "sim/isaaclab/bimanual_assembly_env.py",
     "sim/isaaclab/bimanual_assembly_scene.py",
+    "sim/isaaclab/blender_visual_layer.py",
     "sim/isaaclab/compat.py",
     "sim/isaaclab/d08_realistic_variant.py",
     "sim/isaaclab/d20_microwave_hot_dog.py",
     "sim/isaaclab/d20_stages.py",
+    "sim/isaaclab/d21_stages.py",
     "sim/isaaclab/d_collection_scene.py",
     "sim/isaaclab/d_long_horizon_scene.py",
     "sim/isaaclab/e01_detached_hand_scene.py",
@@ -50,10 +58,14 @@
     "sim/isaaclab/loaded_tray_gate_scene.py",
     "sim/isaaclab/lw_native_articulation_contract.py",
     "sim/isaaclab/lw_native_articulation_scene.py",
+    "sim/isaaclab/newton_contact_reduction.py",
     "sim/isaaclab/newton_determinism.py",
     "sim/isaaclab/newton_ground_truth.py",
     "sim/isaaclab/newton_object_masses.py",
+    "sim/isaaclab/newton_operator_assist.py",
     "sim/isaaclab/newton_replay.py",
+    "sim/isaaclab/newton_tactile.py",
+    "sim/isaaclab/newton_task_command_assist.py",
     "sim/isaaclab/newton_task_contact_profile.py",
     "sim/isaaclab/newton_task_views.py",
     "sim/isaaclab/newton_usd_serial.py",
@@ -71,6 +83,7 @@
     "sim/isaaclab/surface_deformable_rope.py",
     "sim/isaaclab/task_preview.py",
     "sim/isaaclab/task_visual_appearance.py",
+    "sim/isaaclab/wrist_cable_visuals.py",
     "sim/isaaclab/xy3_appearance.py",
     "sim/isaaclab/xy4_contract.py",
     "sim/isaaclab/xy4_scene.py",
@@ -79,8 +92,10 @@
     "sim/isaaclab/xy_container_appearance.py",
     "sim/isaaclab/ycb01_semantics.py",
     "sim/isaaclab/ycb04_semantics.py",
+    "sim/isaaclab/ycb05_geometry.py",
     "sim/isaaclab/ycb05_semantics.py",
     "sim/isaaclab/ycb07_timer_logic.py",
+    "sim/isaaclab/ycb10_assets.py",
     "sim/isaaclab/ycb10_semantics.py",
     "sim/isaaclab/ycb11_scene.py",
     "sim/isaaclab/ycb11_semantics.py",
@@ -104,6 +119,7 @@
     "tasks/policy_wrappers.py",
     "tasks/sim_teleop.py",
     "tasks/tracker_episode_protocol.py",
+    "tasks/user_kitchen/stages.py",
     "tasks/xy1_bimanual_handoff_and_close_box/__init__.py",
     "tasks/xy1_bimanual_handoff_and_close_box/contract.py",
     "tasks/xy3_fruit_to_bucket_photograph/__init__.py",
@@ -121,25 +137,61 @@
   ],
   "b03_peg_in_socket": [
     "data/b03_newton_diagnostics.py",
-    "data/newton_tactile.py",
     "sim/isaaclab/b03_newton_commands.py",
     "sim/isaaclab/b03_newton_contact_motion.py",
     "sim/isaaclab/b03_newton_physics.py",
     "sim/isaaclab/b03_newton_speculative_contact.py",
-    "sim/isaaclab/d21_stages.py",
-    "sim/isaaclab/newton_operator_assist.py",
-    "sim/isaaclab/newton_tactile.py",
-    "sim/isaaclab/newton_task_command_assist.py",
+    "sim/isaaclab/grid_contact.py",
     "sim/isaaclab/user_kitchen_scan_scene.py",
-    "sim/isaaclab/ycb05_geometry.py",
     "tasks/user_kitchen/__init__.py",
     "tasks/user_kitchen/catalog.py",
-    "tasks/user_kitchen/stages.py",
     "tasks/user_kitchen/state.py",
     "tasks/user_kitchen/workflow.py"
+  ],
+  "b320_cup_stabilized_faucet_open": [
+    "sim/isaaclab/ka021_countertop_collision.py",
+    "sim/isaaclab/ka021_sink_layout.py"
+  ],
+  "b320_hs005_sink_bottle_stabilized_scrub": [
+    "sim/isaaclab/hs005_diagnostics.py",
+    "sim/isaaclab/hs005_sink_layout.py"
+  ],
+  "b320_synchronized_dual_knob_setting_2": [
+    "sim/isaaclab/dual_knob_panel.py"
+  ],
+  "c02_spoon_marbles": [
+    "sim/isaaclab/c02_newton_spoon_grip.py",
+    "sim/isaaclab/c02_spoon_transfer.py",
+    "sim/isaaclab/c02_wrist_assist.py"
   ],
   "c05_move_mouse_click": [
     "tasks/c05_move_mouse_click/__init__.py",
     "tasks/c05_move_mouse_click/config.py"
+  ],
+  "c06_bimanual_photograph": [
+    "sim/isaaclab/c06_visuals.py"
+  ],
+  "c10_two_stage_charging": [
+    "sim/isaaclab/c10_auto_insert.py",
+    "sim/isaaclab/c10_auto_insert_ik.py",
+    "sim/isaaclab/c10_insertion_assist.py",
+    "sim/isaaclab/c10_near_diagnostics.py",
+    "sim/isaaclab/c10_power_strip_asset.py",
+    "sim/isaaclab/c10_soft_cable_kernels.py"
+  ],
+  "d09_prepare_coffee": [
+    "sim/isaaclab/d09_newton_layout.py"
+  ],
+  "ycb05_drill_point_and_trigger": [
+    "sim/isaaclab/ycb05_physics.py"
+  ],
+  "ycb07_timer_program_start": [
+    "sim/isaaclab/ycb07_press_overlay.py"
+  ],
+  "ycb08_spatula_flip_sponge": [
+    "sim/isaaclab/ycb08_newton_support.py"
+  ],
+  "ycb10_marker_finger_gait": [
+    "sim/isaaclab/ycb10_grasp_control.py"
   ]
 }

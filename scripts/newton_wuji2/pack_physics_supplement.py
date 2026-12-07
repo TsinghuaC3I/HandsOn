@@ -6,11 +6,15 @@ import hashlib
 import json
 import os
 import tempfile
+from contextlib import ExitStack
 from pathlib import Path
 from zipfile import ZipFile
 
 from build_physics_runtime import git, git_tree, put
-from prepare_physics_bundle import DELIVERY, ROOT
+from prepare_physics_bundle import DELIVERY, ROOT, supplement_name
+
+# Keep each distributed file within normal Git hosting limits.
+PART_BYTES = 40 * 1024**2
 
 
 def pack(bundle: Path, public_commit: str, output: Path, *, root: Path = ROOT) -> None:
@@ -22,8 +26,11 @@ def pack(bundle: Path, public_commit: str, output: Path, *, root: Path = ROOT) -
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output) as staging:
         stage = Path(staging)
-        with ZipFile(bundle) as original, ZipFile(stage / "supplement.zip", "w") as supplement:
-            for name in original.namelist():
+        with ZipFile(bundle) as original, ExitStack() as volumes:
+            parts = 1
+            supplement = volumes.enter_context(ZipFile(stage / supplement_name(parts), "w"))
+            for entry in original.infolist():
+                name = entry.filename
                 data = original.read(name)
                 if name == "index.json":
                     put(supplement, name, data)
@@ -36,14 +43,22 @@ def pack(bundle: Path, public_commit: str, output: Path, *, root: Path = ROOT) -
                 path = public_paths.get(oid)
                 objects.append([digest, path])
                 if path is None:
+                    if supplement.namelist() and supplement.start_dir + entry.compress_size > PART_BYTES:
+                        parts += 1
+                        supplement = volumes.enter_context(ZipFile(stage / supplement_name(parts), "w"))
                     put(supplement, name, data)
         # Keep each object on one line so changes of provenance are reviewable.
         rows = ",\n".join("    " + json.dumps(row) for row in objects)
         manifest = ('{\n  "format": 1,\n  "public_commit": ' + json.dumps(revision)
-                    + ',\n  "objects": [\n' + rows + '\n  ]\n}\n')
+                    + ',\n  "supplement_parts": ' + str(parts) + ',\n  "objects": [\n' + rows + '\n  ]\n}\n')
         (stage / "recipe.json").write_text(manifest, encoding="utf-8")
-        for name in ("supplement.zip", "recipe.json"):
+        volumes = {supplement_name(i) for i in range(1, parts + 1)}
+        for name in sorted(volumes):
             os.replace(stage / name, output / name)
+        os.replace(stage / "recipe.json", output / "recipe.json")
+        for old in output.glob("supplement-[0-9][0-9].zip"):
+            if old.name not in volumes:
+                old.unlink()
 
 
 def main():

@@ -249,10 +249,12 @@ def _load_inputs(
         json.loads((demo_dir / "collection_meta.json").read_text("utf-8")),
         label="collection metadata",
     )
+    task = _object(manifest.get("task"), label="manifest.task")
+    recording = _object(manifest.get("recording"), label="manifest.recording")
     if (manifest.get("format") == "dexjoco.replay_manifest"
-            and manifest.get("task", {}).get("name") in {
-                "a01_fruit_to_bucket", "b03_peg_in_socket", "c05_move_mouse_click",
-            }):
+            and task.get("name") != "t09_insert_peg"
+            and recording.get("sim_backend") == "isaacsim_newton"
+            and recording.get("hand_type") == "wuji2"):
         raise RuntimeError(
             "For raw Newton/Wuji2 release episodes, use scripts/newton_wuji2/replay_physics.py "
             "with the physical runtime bundle. This entry point performs formal B03 certification."
@@ -260,11 +262,6 @@ def _load_inputs(
     marker = _object(
         json.loads((demo_dir / DATASET_MARKER_NAME).read_text("utf-8")),
         label="Newton v2 dataset marker",
-    )
-    task = _object(manifest.get("task"), label="manifest.task")
-    recording = _object(
-        manifest.get("recording"),
-        label="manifest.recording",
     )
     if task.get("name") != "t09_insert_peg":
         raise RuntimeError("Newton physical replay accepts only B03 demos")

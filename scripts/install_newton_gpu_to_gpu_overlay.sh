@@ -17,7 +17,7 @@ if [[ $# == 1 && $1 == --recorded-physics ]]; then
   # The recorded collector verifies the historical marker and both source hashes.
   MARKER="DEXJOCO_B03_NEWTON_QD_PROJECTION_V1"
   qualify_recorded() {
-    python3 "$ROOT/scripts/newton_wuji2/physics_toolchain.py" --toolchain "$TOOLCHAIN_ROOT" --overlay "$1"
+    python3 "$ROOT/scripts/newton_wuji2/physics_toolchain.py" --toolchain "$TOOLCHAIN_ROOT" --overlay "$1" --install-recorded-numpy
   }
   if [[ -e "$RECORDED_OVERLAY" ]]; then
     qualify_recorded "$RECORDED_OVERLAY"

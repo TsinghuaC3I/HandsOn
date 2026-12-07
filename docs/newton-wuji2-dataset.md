@@ -61,13 +61,14 @@ against the Hub's LFS SHA256 and byte size before its temporary copy is removed.
 
 ## Physical replay
 
-For task 09 (peg insertion), task 14 (move and click the mouse) and task 26
-(place fruit in the bucket), the public entry point runs the original Newton/Wuji2
-replay driver against the episode's collector code and assets. Each run starts a fresh Newton process
+Use the same physical replay command for all 50 tasks. It reads the task name,
+scene revision, schema and recorded target from the episode. The
+[collection index](../scripts/newton_wuji2/physics_collection.json) lists the
+collector revisions and episode counts for each task. Each run starts a fresh Newton process
 with the recorded run and reset seeds. For transition `i`, it applies the
 recorded `next_newton_substep_robot_joint_target[i, j]` at each valid physics
-substep `j`. For fruit placement it also passes the recorded `target_label`
-to the task evaluator. The measured joint and object states are used for
+substep `j`. Tasks with a recorded `target_label` pass it to reset so the
+evaluator checks the original goal. The measured joint and object states are used for
 comparison throughout the run.
 
 Set up the Linux RTX physics toolchain (Isaac Sim 6.0.1, Newton 1.4.0, Warp
@@ -99,7 +100,9 @@ python3 scripts/newton_wuji2/replay_physics.py "$episode" \
   --report ./mouse-replay.json
 ```
 
-The same command accepts the original B03 v4 and A01/C05 v3 episode layouts.
+To replay another task, pass its extracted episode directory. Add
+`--render-dir ./physics-videos` to save the three camera views from the
+simulated trajectory. The command accepts the release's v3 and v4 layouts.
 The column layout for the robot root and tool-center-point states stayed the
 same across these versions. V4 reads the robot body state directly from Newton,
 stores WXYZ quaternions and records world-frame linear velocity at the body
@@ -110,18 +113,57 @@ start. The report also records whether the full runtime physics configuration
 matched the recording. Cross-GPU certification has additional requirements.
 [Formal B03 cross-GPU certification](b03_newton_cross_gpu_replay.md)
 
-The bundle contains replay source and assets selected from the 16 collector
-commits listed in issue #18. The entry reads the SHA from the episode and
+The bundle contains the replay source and assets for the indexed task and
+collector revision pairs. Across the release there are 125 revisions and
+331 task/revision combinations. Of the 10,000 episodes, 5,259 use schema v3
+and 4,741 use v4. The entry reads the SHA from the episode and
 verifies the bundle checksum before loading the corresponding files. An episode
-marked as collected from a modified working tree stops by default. Use
+marked as collected from a modified working tree stops by default (593 episodes). Use
 `--allow-dirty-source` to compare it with the clean commit. The JSON report
-labels that result as a diagnostic comparison. An existing installation can
+labels that result as a diagnostic comparison. The 198 scripted task 17 door recordings
+were made from a frozen source export. For these the runner reads the commit
+and source manifest digest from the episode's `fourfinger_verified.json`.
+Of the 125 collector commits, 84 contain the general replay driver. The other
+41 predate it. For those commits the bundle pairs a pinned later driver with
+the recording's own scene, controller and assets. The runtime manifest identifies
+the driver used for each commit.
+
+For the 1,366 recordings that used ambientCG table materials, keep
+`replay_assets/table_material/` with the episode. The runner uses the
+recorded texture maps and the collector's original 48-entry catalog to preserve
+the random draw at reset. Its report compares the selected material with the
+archived color map.
+
+The installer provides separate NumPy wheels for the recorded versions
+(2.3.1, 2.5.3 and 2.5.4). An existing installation can
 be selected with `--toolchain`, `--lab` and `--overlay`. The toolchain check
 validates the packages, Lab commit and the recorded solver patch before replay.
 
+For one public episode per task we verified the source selection, extracted the
+original Zarr and checked the transition count and both the current and next
+arrays for every field declared for physical replay. Five of these samples
+store articulated object roots and joints. The other 45 store rigid object
+states. These input checks are recorded separately from GPU replay results.
+[50 episode input checks](newton-wuji2-physics-reports/episode-inputs.csv)
+
+The collector stored a shared B03 source fingerprint even for other tasks.
+Recomputing it from the archived files matched 9,855 of 10,000 recordings.
+The other 145 include 72 recorded from clean worktrees. All 9,156 file
+references read by the fingerprint across the 125 source revisions matched
+their original Git or Git LFS contents. Use the per-episode physics report to
+check the actual reset, trajectory errors and task outcome.
+
+Two additional RTX 4090 checks ran the release adapter against the original
+collector sources. The synchronized two-can task (13) replayed all 176
+transitions and first succeeded at step 175. The frozen-source door task
+(17) replayed all 180 transitions with live cameras and first succeeded at
+step 179. Both matched the recorded success step with zero maximum joint
+velocity error, zero task root position error and zero state writes after
+actions began.
+
 ### Verified issue #18 examples
 
-Each linked JSON report comes from the command above run in a separate process
+These three reports were produced with the initial issue #18 runtime in a separate process per episode
 on an RTX 4090 (driver 580.196.07), with the recorded capture mode and zero
 extra hold steps. We used a preinstalled Isaac Sim 6.0.1 SDK, pinned Isaac Lab
 at `ffff603eafc6b74264a5261cc0183d6a65390d78`, and rebuilt the recorded
@@ -142,8 +184,24 @@ referenced assets matched the recording. C05 matched the full recorded physics
 configuration. A01 differed in its NumPy
 version, and B03 differed in NumPy and its generated USD cache hashes. The
 reports expose these differences through `physics_config_match`. The same-GPU-model
-results cover the three named episodes. The published archives for the 600
-episodes in these three tasks contain no cross-GPU acceptance reports.
+results cover the three named episodes.
+
+### Original release inventory
+
+At dataset revision `7e19e2675464ebff9742923b20267e5af5ad645e`, the 200 shards
+contained 104,758 files across the 10,000 selected episodes. Each episode had
+its raw Zarr archive, collection metadata, recording schema and replay manifest.
+An audit of the published membership found no per-episode Newton physical replay
+or cross-GPU acceptance reports. The original renderer export packaged the
+preview source and V16 visual assets. It included a B03-specific runner and
+omitted the general collector replay driver and revision-specific scene runtimes.
+Comparing the 5,338 source files in that renderer snapshot with the collector
+trees also identified the missing `newton_wuji2.py` environment, the Newton
+wrist-flange collider builder and the B03 speculative contact implementation.
+The snapshot did contain `abc_collection_env.py` and `newton_ground_truth.py`.
+Neither copy matched the corresponding file in any of the 125 collector commits.
+[Published dataset](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/7e19e2675464ebff9742923b20267e5af5ad645e/newton_wuji2) ·
+[Original renderer exporter](https://github.com/TsinghuaC3I/HandsOn/blob/fee28452fa50d3ee906445f1717ce2449cc83798/scripts/newton_wuji2/export_runtime.py#L15-L32)
 
 ## Render the three camera videos
 
@@ -230,6 +288,8 @@ Regenerate the public supplement against the same HandsOn base commit. The
 replay entry verifies the digest in `scripts/newton_wuji2/physics_runtime.sha256`.
 
 ```bash
+python3 scripts/newton_wuji2/index_physics_collection.py \
+  --source ./newton-wuji2 --selection ./newton-wuji2/selection.jsonl
 python3 scripts/newton_wuji2/build_physics_runtime.py \
   --collector /path/to/collector --output-dir ./dist
 python3 scripts/newton_wuji2/pack_physics_supplement.py \

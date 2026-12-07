@@ -13,24 +13,8 @@ from zipfile import ZipFile
 A01 = "a01_fruit_to_bucket"
 B03 = "b03_peg_in_socket"
 C05 = "c05_move_mouse_click"
-SUPPORTED_REVISIONS = {
-    "a437610cbb5a2146ba50d5aee65b46fd03ead0fe": (A01,),
-    "00fd3685d689e587a1272cfffa3e55dcfc5cdc96": (A01,),
-    "321b8db1f35e1efd01564d1f91a1b69f007010f6": (A01,),
-    "6164379b8f2555f3b95a951ca402263fd7dff1ad": (A01,),
-    "29ed9b63160b74a58c035ac337c1d2e6354ce8e2": (A01,),
-    "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": (A01, C05),
-    "56eee38245ecc4da77bd2ec5bd53252681fd1883": (C05,),
-    "b6c02c16536a8bba53f7fee2679bc1cf470735a4": (C05,),
-    "c4e3314680004e4abec2d50737b57dccbcc59149": (B03,),
-    "22bb0fa3bd0fe951b963a30505e11556656881a3": (B03,),
-    "e688eaa8e92389aa3b5374964b0189f819d101d1": (B03,),
-    "83f0690e78ab51036ab4d3d5436f607d4dcb9cae": (B03,),
-    "ee1f1820be2a5f84b1b73bf966312e1d5fa34382": (B03,),
-    "59d888e138f05b032a68ddf5279d1106b08615a0": (B03,),
-    "bee46caeececf9854739bff223a319e6e7ad5b6f": (B03,),
-    "17ba0f9e21f5f543b8742d4757fad688e4d4b979": (B03,),
-}
+COLLECTION = json.loads(Path(__file__).with_name("physics_collection.json").read_text(encoding="utf-8"))
+SUPPORTED_REVISIONS = {commit: tuple(tasks) for commit, tasks in COLLECTION["revisions"].items()}
 BUNDLE_NAME = "handson-newton-wuji2-physics-v1.zip"
 PIN = Path(__file__).with_name("physics_runtime.sha256")
 
@@ -42,6 +26,34 @@ def stream_hash(stream, output=None):
         if output is not None:
             output.write(chunk)
     return checksum.hexdigest()
+
+
+def link_object(archive, parent, staging, path, digest, mode):
+    """Share immutable archive contents across revisions without copying large meshes."""
+    store = parent / "objects" / digest[:2]
+    store.mkdir(parents=True, exist_ok=True)
+    # Identical bytes can be installed with different executable bits.
+    access = mode & ~0o222
+    shared = store / f"{digest}.{access:o}"
+    if not shared.exists():
+        candidate = Path(staging) / "incoming-object"
+        with archive.open("objects/" + digest) as src, candidate.open("xb") as dst:
+            if stream_hash(src, dst) != digest:
+                raise ValueError(f"Physics runtime content mismatch for {path.name}")
+        candidate.chmod(access)
+        try:
+            os.link(candidate, shared)
+        except FileExistsError:
+            pass  # A concurrent revision published the same verified object.
+        finally:
+            candidate.unlink()
+    # A user may have modified an older snapshot sharing this inode.
+    if shared.is_symlink() or not shared.is_file() or (shared.stat().st_mode & 0o777) != access:
+        raise ValueError(f"Damaged shared physics object: {digest}")
+    with shared.open("rb") as existing:
+        if stream_hash(existing) != digest:
+            raise ValueError(f"Modified shared physics object: {digest}")
+    os.link(shared, path)
 
 
 def materialize(bundle: Path, commit: str, cache_dir: Path) -> Path:
@@ -92,9 +104,6 @@ def materialize(bundle: Path, commit: str, cache_dir: Path) -> Path:
                             raise ValueError(f"Invalid object digest for {name!r}")
                         path = root / parts
                         path.parent.mkdir(parents=True, exist_ok=True)
-                        with archive.open("objects/" + digest) as src, path.open("xb") as dst:
-                            if stream_hash(src, dst) != digest:
-                                raise ValueError(f"Physics runtime content mismatch for {name}")
-                        path.chmod(mode)
+                        link_object(archive, parent, staging, path, digest, mode)
                     os.rename(root, final)
             return final

@@ -389,12 +389,14 @@ def test_physical_replay_accepts_formal_successful_b03_newton_source(
     assert data["action"].shape[0] == 2
 
 
-@pytest.mark.parametrize("task", ["a01_fruit_to_bucket", "b03_peg_in_socket", "c05_move_mouse_click"])
+@pytest.mark.parametrize("task", ["a01_fruit_to_bucket", "b03_peg_in_socket", "c05_move_mouse_click",
+                                  "p0_02_hold_lever_open_latched_door", "c04_water_plant"])
 def test_raw_release_directs_user_to_episode_replay(tmp_path: Path, task: str) -> None:
     source = _write_source(tmp_path / "release")
     path = source / "replay_manifest.json"
     manifest = json.loads(path.read_text())
     manifest.update(format="dexjoco.replay_manifest", task={"name": task})
+    manifest["recording"]["hand_type"] = "wuji2"
     path.write_text(json.dumps(manifest))
     (source / _MODULE.DATASET_MARKER_NAME).unlink()
     with pytest.raises(RuntimeError, match=r"newton_wuji2/replay_physics\.py"):

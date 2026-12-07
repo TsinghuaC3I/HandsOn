@@ -2,6 +2,7 @@
 import json
 import importlib.util
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -58,6 +59,14 @@ class EpisodeInputTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "conflicting"):
             self.metadata()
 
+    def test_articulated_task_validates_without_free_rigid_bodies(self):
+        fields = self.schema["environment_schema"]["fields"]
+        fields["newton_task_articulation_root_state"] = fields.pop("newton_task_rigid_body_state")
+        self.metadata()
+        del fields["newton_task_articulation_root_state"]
+        with self.assertRaisesRegex(ValueError, "articulations"):
+            self.metadata()
+
     def test_mixed_episode_identity_and_recording_lengths_rejected(self):
         self.manifest["recording"]["step_count"] = 135
         with self.assertRaisesRegex(ValueError, "step_count"):
@@ -81,9 +90,36 @@ class EpisodeInputTests(unittest.TestCase):
             self.metadata()
         self.assertTrue(self.metadata(allow_dirty=True)[0]["software"]["git"]["dirty"])
 
+    def test_metadata_accepts_every_published_task_generation(self):
+        for task, item in physics_runtime.COLLECTION["tasks"].items():
+            with self.subTest(task=task):
+                self.manifest["task"]["name"] = self.meta["task_name"] = task
+                generation = item["dataset_generation"]
+                self.manifest["recording"]["dataset_generation"] = generation
+                marker = replay.GENERATION_MARKERS[generation]
+                (self.root / marker).write_text(json.dumps({"dataset_generation": generation}))
+                self.assertEqual(self.metadata()[0]["task"]["name"], task)
+
+    def test_frozen_source_requires_published_snapshot_hash_and_matching_episode(self):
+        name = "p0_02_hold_lever_open_latched_door"
+        self.manifest["task"]["name"] = self.meta["task_name"] = name
+        self.manifest["software"]["git"] = {"status": "unavailable", "commit": None, "dirty": None}
+        self.manifest["recording"]["episode_reset_seed"] = 23
+        manifest, _, meta = self.metadata()
+        pins = {"verified_sources": {name: {"1" * 64: COMMIT}}}
+        receipt = {"provenance": {"source_commit": COMMIT, "source_manifest_sha256": "1" * 64},
+                   "frames": 134, "seed": 23, "status": "accepted", "saved_action_exactly_executed": True}
+        path = self.root / "fourfinger_verified.json"
+        path.write_text(json.dumps(receipt))
+        self.assertEqual(replay.recorded_source(self.root, manifest, meta, pins), (COMMIT, "1" * 64))
+        for changed in (dict(receipt, seed=24), dict(receipt, provenance=dict(receipt["provenance"], source_commit="b"*40))):
+            path.write_text(json.dumps(changed))
+            with self.assertRaisesRegex(ValueError, "receipt"):
+                replay.recorded_source(self.root, manifest, meta, pins)
+
     def test_wrong_commit_task_pair_is_rejected_before_launch(self):
         self.manifest["software"]["git"]["commit"] = next(
-            sha for sha, tasks in physics_runtime.SUPPORTED_REVISIONS.items() if tasks == (physics_runtime.B03,)
+            sha for sha, tasks in physics_runtime.SUPPORTED_REVISIONS.items() if self.meta["task_name"] not in tasks
         )
         self.metadata()
         args = SimpleNamespace(episode=self.root, report=self.root.parent / "report.json", allow_dirty_source=False)
@@ -91,33 +127,41 @@ class EpisodeInputTests(unittest.TestCase):
             replay.run(args)
 
     def test_zip_staging_launch_and_report_provenance(self):
-        sha = next(sha for sha, tasks in physics_runtime.SUPPORTED_REVISIONS.items() if physics_runtime.A01 in tasks)
+        sha = next(sha for sha, tasks in physics_runtime.SUPPORTED_REVISIONS.items() if self.meta["task_name"] in tasks)
         self.manifest["software"]["git"]["commit"] = sha
         self.manifest["software"]["git"]["dirty"] = True
+        self.manifest["environment"] = {"variables": {"DEXJOCO_BACKGROUND_MODE": "off"}}
         self.metadata(allow_dirty=True)
         with zipfile.ZipFile(self.root / "replay.zarr.zip", "w") as packed:
             packed.writestr(".zgroup", "{}")
             packed.writestr("data/succeed/.zarray", '{"dtype":"|u1"}')
         # A disposable child stands in for Kit and inspects the actual staged input.
         child = """
-import json, sys
+import json, os, sys
 from pathlib import Path
 stage, report = Path(sys.argv[1]), Path(sys.argv[3])
 manifest = json.loads((stage / 'replay_manifest.json').read_bytes())
-assert sys.argv[2] == '--report' and sys.argv[4:] == ['--extend-steps', '0']
+assert sys.argv[2] == '--report' and sys.argv[4:7] == ['--extend-steps', '0', '--render-dir']
 assert (stage / 'replay.zarr/data/succeed/.zarray').is_file()
 assert manifest['recording']['target_label'] == 'pear'
+assert os.environ['DEXJOCO_BACKGROUND_MODE'] == 'off'
+cache = Path(os.environ['DEXJOCO_ISAACLAB_CACHE'])
+assert cache.parent == stage.parent and cache.name == 'scene-cache'
+views = ('main', 'wrist_left', 'wrist_right')
+for key in views:
+    (Path(sys.argv[7]) / (key + '.mp4')).write_bytes(b'test')
 report.write_text(json.dumps(dict(passed=True, replay_commit=manifest['software']['git']['commit'],
                                   exact_render=True, steps_recorded=134, steps_executed=134,
                                   trace_within_tolerance=True, reset_violations={},
                                   state_writes_after_action_start=0, replay_task_success=True,
-                                  source_first_success_step=133, replay_first_success_step=133)))
+                                  source_first_success_step=133, replay_first_success_step=133,
+                                  videos={'frames': dict.fromkeys(views, 134)})))
 """
         with tempfile.TemporaryDirectory() as work:
             work = Path(work)
             args = SimpleNamespace(episode=self.root, report=work / "report.json", bundle=work / "bundle.zip",
                                    cache=work / "cache", allow_dirty_source=True, toolchain=None,
-                                   overlay=None, lab=work / "lab")
+                                   overlay=None, lab=work / "lab", render_dir=work / "videos", render=False)
 
             def run_child(source, argv, **kwargs):
                 self.assertEqual(source, work)
@@ -131,6 +175,7 @@ report.write_text(json.dumps(dict(passed=True, replay_commit=manifest['software'
             self.assertEqual(report["environment_schema_version"], 3)
             self.assertEqual(report["runtime_bundle_sha256"], physics_runtime.PIN.read_text().split()[0])
             self.assertEqual(report["episode_id"], "fruit-demo")
+            self.assertTrue(report["videos_complete"])
             self.assertEqual(report["verification_mode"], "clean_commit_comparison_for_modified_recording")
             self.assertFalse(report["certification_eligible"])
         self.assertFalse((self.root / "replay.zarr").exists())
@@ -181,6 +226,37 @@ report.write_text(json.dumps(dict(passed=True, replay_commit=manifest['software'
 
 
 class DriverTests(unittest.TestCase):
+    def test_pbr_uses_collector_catalog_order_and_records_the_bound_material(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            module = root / "dexjoco/sim"
+            module.mkdir(parents=True)
+            (module / "table_materials.py").write_text('''
+from contextlib import nullcontext
+from pathlib import Path
+def recorded_table_appearance(episode):
+    return {"bindings": {"/table": ["/task/table"]}}
+def table_render_context(episode, mode):
+    assert mode == "recorded"
+    return nullcontext()
+def available_table_textures():
+    return (Path("archived-color.jpg"),) * 2
+def material_catalog():
+    return [{"maps":{"color":name}} for name in ("metal/Metal_Color.jpg", "wood/Wood_Color.jpg")]
+def author_table_material(stage, path, *, texture):
+    assert str(texture) == "archived-color.jpg"
+''')
+            driver = root / "driver.py"
+            driver.write_text('''
+from dexjoco.sim import table_materials as table
+pool = table.available_table_textures()
+table.author_table_material(None, "/table", texture=pool[0])
+table.author_table_material(None, "/table", texture=pool[1])
+''')
+            receipt = root / "receipt.json"
+            subprocess.run([sys.executable, adapter.__file__, str(receipt), str(driver), str(root)], check=True)
+            self.assertEqual(json.loads(receipt.read_bytes()), {"/table": "Wood_Color.jpg"})
+
     def test_generated_driver_replays_recorded_goal_and_revision(self):
         original = '''def _apply_recorded_environment(manifest, **kwargs):
     pass
@@ -194,6 +270,23 @@ def _git_head():
 def reset(env, recording):
     observation, _info = env.reset(seed=int(recording["episode_reset_seed"]))
     return observation
+
+def replay(manifest, args, step_count, task_name, raw_env):
+    source = {}
+    source_succeed = None
+    def snapshot(index: int, *, after):
+        return {}
+    comparator = TraceComparator({})
+    if args.render_dir is not None:
+        _force_live_recording_cameras()
+    if raw_env:
+        env = get_environment(
+            render_mode=render_mode,
+        )
+        for index in range(step_count):
+            after = snapshot(index, after=True)
+            poses = [observation["newton_task_rigid_body_state"], reference["newton_task_rigid_body_state"],
+                     next_observation["newton_task_rigid_body_state"], after["newton_task_rigid_body_state"]]
 '''
         source = adapter.adapt_driver(original, COMMIT)
         ns = {"Path": Path}
@@ -207,6 +300,23 @@ def reset(env, recording):
                          {"seed": 10, "target_label": "pear"})
         self.assertEqual(ns["reset"](Scene(), {"episode_reset_seed": 10}), {"seed": 10})
         self.assertEqual(ns["_git_head"](), COMMIT)
+
+    @unittest.skipUnless(importlib.util.find_spec("numpy"), "requires NumPy")
+    def test_snapshot_preserves_success_state_and_contacts_declared_by_task(self):
+        import numpy as np
+
+        class Group(dict):
+            def array_keys(self):
+                return self.keys()
+
+        data = Group({name: np.array([v]) for name, v in {
+            "bc017_hidden_state": 1, "next_bc017_hidden_state": 2,
+            "newton_substep_robot_joint_target": 3, "next_newton_substep_robot_joint_target": 4,
+            "action": 5,
+        }.items()})
+        snapshot = adapter._physics_snapshots(data, {"bc017_hidden_state": {"physical_replay": True}})
+        self.assertEqual(snapshot(0, after=False), {"bc017_hidden_state": 1, "newton_substep_robot_joint_target": 3})
+        self.assertEqual(snapshot(0, after=True), {"bc017_hidden_state": 2, "newton_substep_robot_joint_target": 4})
 
     @unittest.skipUnless(importlib.util.find_spec("numpy"), "run with the simulator toolchain's NumPy")
     def test_rigid_comparator_accepts_sign_and_padding_but_rejects_invalid_state(self):
