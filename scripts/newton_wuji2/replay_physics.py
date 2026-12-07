@@ -169,7 +169,7 @@ def prepare_episode(episode, stage, manifest, schema):
     schema_fields = schema["environment_schema"]["fields"]
     for metadata in data.glob("*/.zarray"):
         field = metadata.parent.name.removeprefix("next_")
-        if (field != "succeed" and not field.startswith(checked_fields)
+        if (field not in ("succeed", "action") and not field.startswith(checked_fields)
                 and schema_fields.get(field, {}).get("physical_replay") is not True):
             continue
         spec = read_object(metadata)
@@ -199,6 +199,21 @@ def stage_table_appearance(episode, stage, manifest):
         digest = appearance["sha256"] if relative == layer else textures[relative.name]
         if hashlib.sha256(target.read_bytes()).hexdigest() != digest:
             raise ValueError(f"Recorded table asset checksum mismatch: {relative}")
+        # The original material loader finds normal, roughness and metalness
+        # companions by substituting the suffix of the color map. The archive
+        # prepends a different content digest to each map.
+        name = re.fullmatch(r"[0-9a-f]{12}_(.+_2K-JPG_(?:Color|NormalGL|Roughness|Metalness)\.jpg)", target.name)
+        if name:
+            os.link(target, target.with_name(name.group(1)))
+
+
+def prior_resets_for(recording):
+    # Generation zero used the initial solver scene, even for some recordings
+    # whose seed ordinal increased. Later rebuilt scenes use the episode seed
+    # during construction as well as during reset.
+    generation = recording.get("source_scene_generation")
+    return int(recording.get("source_scene_rebuild_per_reset") is True
+               and type(generation) is int and generation > 0)
 
 
 def passed(report, revision, expected_steps):
@@ -233,7 +248,7 @@ def write_report(path, data):
 
 
 def run(args):
-    from physics_runtime import COLLECTION, PIN, SUPPORTED_REVISIONS, materialize
+    from physics_runtime import COLLECTION, PIN, SUPPORTED_REVISIONS, materialize, writable_checkout
     from physics_toolchain import command
 
     episode = args.episode.expanduser().resolve()
@@ -260,16 +275,20 @@ def run(args):
             raise ValueError("Choose a separate video directory outside the input episode")
         if render_dir.exists() and (not render_dir.is_dir() or any(render_dir.iterdir())):
             raise ValueError(f"Video output already contains files: {render_dir}")
-    source = materialize(args.bundle.expanduser().resolve(), revision, cache)
+    snapshot = materialize(args.bundle.expanduser().resolve(), revision, cache)
     bundle_sha256 = PIN.read_text(encoding="ascii").split()[0]
     with ExitStack() as staging:
+        checkout = staging.enter_context(tempfile.TemporaryDirectory(dir=cache, prefix="handson-run-"))
+        source = writable_checkout(snapshot, Path(checkout) / "collector")
         temporary = staging.enter_context(tempfile.TemporaryDirectory(prefix="handson-episode-"))
         tmp = Path(temporary)
         stage = tmp / "episode"
         prepare_episode(episode, stage, manifest, schema)
         driver_report = tmp / "result.json"
+        recording = manifest["recording"]
+        prior_resets = prior_resets_for(recording)
         driver_args = [str(source / "scripts/physics_replay.py"), str(stage),
-                       "--report", str(driver_report), "--extend-steps", "0"]
+                       "--report", str(driver_report), "--extend-steps", "0", "--prior-resets", str(prior_resets)]
         appearance = manifest.get("assets", {}).get("table_appearance") or {}
         pbr_colors = [name for name in appearance.get("textures", {}) if name.endswith("_2K-JPG_Color.jpg")]
         if render_dir is not None or pbr_colors:
@@ -318,6 +337,10 @@ def run(args):
                 videos["dir"] = str(render_dir)
     report["demo"] = str(episode)
     report["episode_id"] = meta["episode_id"]
+    report["prior_resets_requested"] = prior_resets
+    report["source_scene_rebuild_per_reset"] = recording.get("source_scene_rebuild_per_reset")
+    report["source_scene_generation"] = recording.get("source_scene_generation")
+    report["source_episode_reset_ordinal"] = recording.get("episode_reset_ordinal")
     report["runtime_bundle_sha256"] = bundle_sha256
     report["environment_schema_version"] = schema["environment_schema"]["version"]
     report["recorded_target_label"] = manifest["recording"]["target_label"]

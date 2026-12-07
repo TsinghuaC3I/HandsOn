@@ -1,11 +1,13 @@
 """Offline source snapshot selection for the published Newton/Wuji2 episodes."""
 from __future__ import annotations
 
+import errno
 import fcntl
 import hashlib
 import json
 import os
 import re
+import shutil
 import tempfile
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
@@ -26,6 +28,23 @@ def stream_hash(stream, output=None):
         if output is not None:
             output.write(chunk)
     return checksum.hexdigest()
+
+
+def writable_checkout(snapshot: Path, destination: Path) -> Path:
+    """Give the simulator private inodes with ordinary Git worktree permissions."""
+    def copy_file(src, dst):
+        # Use a copy-on-write clone when the cache filesystem supports it.
+        try:
+            with open(src, "rb") as source, open(dst, "xb") as target:
+                fcntl.ioctl(target.fileno(), getattr(fcntl, "FICLONE", 0x40049409), source.fileno())
+        except OSError as error:
+            if error.errno not in (errno.EXDEV, errno.EOPNOTSUPP, errno.ENOTTY, errno.EINVAL,
+                                   errno.ENOSYS, errno.EPERM):
+                raise
+            shutil.copyfile(src, dst)
+        os.chmod(dst, 0o755 if os.stat(src).st_mode & 0o111 else 0o644)
+
+    return Path(shutil.copytree(snapshot, destination, copy_function=copy_file))
 
 
 def link_object(archive, parent, staging, path, digest, mode):

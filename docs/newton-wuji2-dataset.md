@@ -65,11 +65,15 @@ Use the same physical replay command for all 50 tasks. It reads the task name,
 scene revision, schema and recorded target from the episode. The
 [collection index](../scripts/newton_wuji2/physics_collection.json) lists the
 collector revisions and episode counts for each task. Each run starts a fresh Newton process
-with the recorded run and reset seeds. For transition `i`, it applies the
+with the recorded run and reset seeds. For recordings made after a scene rebuild,
+it first performs a seeded reset so the episode starts through the same rebuild
+path as collection. This applies to 9,477 of the 10,000 recordings. For transition `i`, it applies the
 recorded `next_newton_substep_robot_joint_target[i, j]` at each valid physics
 substep `j`. Tasks with a recorded `target_label` pass it to reset so the
-evaluator checks the original goal. The measured joint and object states are used for
-comparison throughout the run.
+evaluator checks the original goal. The screwdriver handover task also uses
+the recorded operator hand command and live contact to compute the task's
+grasp force during each substep. The measured joint and object states are
+used for comparison throughout the run.
 
 Set up the Linux RTX physics toolchain (Isaac Sim 6.0.1, Newton 1.4.0, Warp
 1.15.0 and MuJoCo-Warp 3.10.0.3) from the repository root:
@@ -81,7 +85,8 @@ python3 scripts/newton_wuji2/physics_toolchain.py
 ```
 
 Prepare the physics bundle once from the public checkout. This command combines
-existing HandsOn assets with the included historical files, verifies their SHA-256
+1,788 existing public files with the historical content in five included supplement
+volumes, verifies their SHA-256
 hashes, and writes `handson-newton-wuji2-physics-v1.zip` in the current directory.
 For asset sources and their licenses, see [physics runtime asset notices](newton-wuji2-physics-assets.md).
 
@@ -112,6 +117,11 @@ reset and trajectory errors within tolerance, and zero state writes after action
 start. The report also records whether the full runtime physics configuration
 matched the recording. Cross-GPU certification has additional requirements.
 [Formal B03 cross-GPU certification](b03_newton_cross_gpu_replay.md)
+
+For task 33, the original collector selects the pen's size from the episode
+seed. We checked the 51 recordings from the two collector versions with this
+selector. It chose the recorded size for all of them, including 12 small pens.
+The generated small-pen MJCF resolved all 23 meshes and its texture from the bundle.
 
 The bundle contains the replay source and assets for the indexed task and
 collector revision pairs. Across the release there are 125 revisions and
@@ -146,6 +156,11 @@ store articulated object roots and joints. The other 45 store rigid object
 states. These input checks are recorded separately from GPU replay results.
 [50 episode input checks](newton-wuji2-physics-reports/episode-inputs.csv)
 
+We separately tested one public episode per task/revision pair, 331 in all.
+With each recording's NumPy version, the historical driver read its Zarr,
+constructed its drive targets and reached the native environment factory with
+the recorded settings. These checks stop before the GPU starts the scene.
+
 The collector stored a shared B03 source fingerprint even for other tasks.
 Recomputing it from the archived files matched 9,855 of 10,000 recordings.
 The other 145 include 72 recorded from clean worktrees. All 9,156 file
@@ -153,13 +168,34 @@ references read by the fingerprint across the 125 source revisions matched
 their original Git or Git LFS contents. Use the per-episode physics report to
 check the actual reset, trajectory errors and task outcome.
 
-Two additional RTX 4090 checks ran the release adapter against the original
-collector sources. The synchronized two-can task (13) replayed all 176
-transitions and first succeeded at step 175. The frozen-source door task
-(17) replayed all 180 transitions with live cameras and first succeeded at
-step 179. Both matched the recorded success step with zero maximum joint
-velocity error, zero task root position error and zero state writes after
-actions began.
+### Additional physical replay checks
+
+We also ran the public release candidates on RTX 4090s and recorded both
+passing and divergent trajectories. The JSON includes each episode ID, bundle
+digest, driver version and first tolerance violations. Success steps start at
+zero. [Sample results](newton-wuji2-physics-reports/additional-replays.json)
+
+| Task and sample | Physical replay result |
+| --- | --- |
+| 02 two-stage charging, demo 3 | Replayed 439 steps. All recorded physics fields stayed within tolerance and first success matched at step 438. The strict check failed because the simulator counted 1,088 state writes after actions started. The native charging task uses direct object writes to hold seated plugs. The counter reports an aggregate for all writers. |
+| 03 clear box lid, demo 13 | Replayed 296 steps and matched first success at 295. |
+| 13 synchronized two-can loading, demo 2 | Replayed 176 steps and matched first success at 175. |
+| 14 click mouse, demo 27 | Replayed 96 steps and matched first success at 95 while recording video. We decoded all 96 frames at 30 fps in each of the three views. |
+| 15 synchronized drawers, demo 10 | On driver 580.196.07, rebuilding the scene replayed all 101 steps within tolerance and matched first success at 100. On a second RTX 4090 with driver 580.178.04 the same rebuilt-scene replay exceeded tolerance at step 73 and missed success. |
+| 17 latched door, demo 1 | Replayed 180 steps with the frozen source and live cameras, and matched first success at 179. |
+| 22 screwdriver handover, demo 16 | All 66 steps executed, with all recorded robot targets matched. Across two rebuilt-scene runs, the physical trace first exceeded tolerance at steps 11 and 28. Neither run reached the recorded handover success. |
+| 23 two-handed photograph, demo 36 | Replayed all 271 steps and matched first success at 270. The selected table material and physics configuration matched. |
+| 27 select the largest fitting ball, demo 12 | Replayed 128 steps and matched first success at 127. The selected Terrazzo013 material matched the recording. |
+| 47 drill trigger, demo 30 | Replayed all 215 steps and matched first success at 214. The physics configuration matched. |
+
+For the camera and drill samples, starting from the first reset of a freshly
+constructed environment caused joint velocities to exceed tolerance at steps 85
+and 25. Repeating each run on the same GPU with one seeded reset before the
+episode reset matched every recorded field within tolerance, with maximum
+joint velocity errors of zero. The reports include both runs of each sample. The screwdriver handover
+recording declares GPU determinism as `not_guaranteed`. Both the target replay
+and a diagnostic using the original operator actions applied the native
+contact-dependent grasp force, and neither reproduced the recorded handover.
 
 ### Verified issue #18 examples
 

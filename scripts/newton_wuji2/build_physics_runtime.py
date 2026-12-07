@@ -82,80 +82,75 @@ def select(path, tasks):
     return False
 
 
+def collector_module(module):
+    if module == "dexjoco" or module.startswith("dexjoco."):
+        return "dexjoco/" + module.replace(".", "/")
+    if module == "taskdev" or module.startswith("taskdev."):
+        return module.replace(".", "/")
+    return None
+
+
+def import_call(node):
+    return isinstance(node, ast.Call) and node.args and (
+        isinstance(node.func, ast.Name) and node.func.id in ("import_module", "__import__")
+        or isinstance(node.func, ast.Attribute) and node.func.attr == "import_module")
+
+
 @lru_cache(maxsize=8192)
 def module_imports(repo, oid, name):
-    """Resolve collector Python imports without executing the historical module."""
-    eager, deferred = set(), set()
+    """Include imports inside scene setup, reset and control methods as well as top-level imports."""
+    dependencies = set()
     package = name.rsplit("/", 1)[0].split("/")
-    source = ast.parse(git(repo, "cat-file", "blob", oid))
-    pending = [(source, False)]
-    while pending:
-        node, lazy = pending.pop()
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            lazy = True
-        pending.extend((child, lazy) for child in ast.iter_child_nodes(node))
-        result = deferred if lazy else eager
+    tree = ast.parse(git(repo, "cat-file", "blob", oid))
+    # Some scene loaders implement load("scene_contract") using a fixed
+    # package prefix plus their argument in import_module().
+    wrappers = {}
+    for function in tree.body:
+        if not isinstance(function, ast.FunctionDef) or not function.args.args:
+            continue
+        for statement in function.body:
+            if not isinstance(statement, ast.Return) or not import_call(statement.value):
+                continue
+            target = statement.value.args[0]
+            if (isinstance(target, ast.BinOp) and isinstance(target.op, ast.Add)
+                    and isinstance(target.left, ast.Constant) and isinstance(target.left.value, str)
+                    and isinstance(target.right, ast.Name) and target.right.id == function.args.args[0].arg):
+                wrappers[function.name] = target.left.value
+    for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom):
             if node.level:
                 base = package[:len(package) - node.level + 1]
                 if node.module:
-                    base = [*base, *node.module.split(".")]
-            elif (node.module or "").startswith("dexjoco."):
-                base = ["dexjoco", *node.module.split(".")]
+                    base.extend(node.module.split("."))
+                stem = "/".join(base)
             else:
-                continue
-            result.add("/".join(base))
-            result.update("/".join([*base, alias.name]) for alias in node.names)
+                stem = collector_module(node.module or "")
+            if stem:
+                dependencies.add(stem)
+                dependencies.update(stem + "/" + item.name for item in node.names if item.name != "*")
         elif isinstance(node, ast.Import):
-            result.update("dexjoco/" + alias.name.replace(".", "/") for alias in node.names
-                          if alias.name.startswith("dexjoco."))
-    return eager, deferred
+            dependencies.update(filter(None, (collector_module(item.name) for item in node.names)))
+        elif isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant):
+            target = node.args[0].value
+            helper = node.func.id if isinstance(node.func, ast.Name) else None
+            if isinstance(target, str) and (import_call(node) or helper in wrappers):
+                module = collector_module(wrappers.get(helper, "") + target)
+                if module:
+                    dependencies.add(module)
+    return dependencies
 
 
-def runtime_sources(repo, commit, entries, tasks, modules):
+def runtime_sources(repo, commit, entries, tasks, modules, scene_paths=()):
+    package = "dexjoco/dexjoco/"
     selected = set(modules["shared"])
     for task in tasks:
         selected.update(modules.get(task, ()))
-    paths = {"dexjoco/dexjoco/" + relative for relative in selected}
-    package = "dexjoco/dexjoco/"
     task_dirs = tuple(package + "tasks/" + task + "/" for task in tasks)
-    paths.update(p for p in entries if p.startswith(task_dirs) and p.endswith(".py"))
-    # The collector task registry imports its configurations lazily. Follow each
-    # selected task's physical factory, shared bases and scene setup modules.
-    shared = {package + name for name in modules["shared"]}
-    pending = [(p, p.startswith(task_dirs) or p not in shared) for p in paths if p in entries]
-    visited = set()
-    physical_packages = tuple(package + suffix for suffix in (
-        "sim/isaaclab/", "sim/isaacsim/", "runtime/", "tasks/", "data/"))
-    while pending:
-        name, factory = pending.pop()
-        if (name, factory) in visited:
-            continue
-        visited.add((name, factory))
-        eager, deferred = module_imports(repo, entries[name][1], name)
-        # Task factories and their derived environments also load backend and
-        # evaluator modules at run time. Shared scene modules have independent
-        # optional branches for other tasks; follow their eager dependencies.
-        dependencies = set(eager)
-        # The underlying Newton scene defers Warp kernels, tactile readback,
-        # contact reduction and other backend features until the first step.
-        dependencies.update(stem for stem in deferred if stem.startswith((
-            package + "sim/isaaclab/newton_", package + "data/newton_")))
-        if factory:
-            dependencies.update(stem for stem in deferred if stem.startswith(physical_packages))
-        for stem in dependencies:
-            for filename in (stem + ".py", stem + "/__init__.py"):
-                if filename not in entries:
-                    continue
-                child_factory = factory and (filename not in shared or filename.startswith(task_dirs))
-                pending.append((filename, child_factory))
-                if filename not in paths:
-                    paths.add(filename)
-                    for folder in Path(filename).parents:
-                        init = str(folder / "__init__.py")
-                        if init in entries and init not in paths:
-                            paths.add(init)
-                            pending.append((init, False))
+    seeds = {package + name for name in selected}
+    seeds.update(p for p in entries if p.startswith(task_dirs) and p.endswith(".py"))
+    seeds.update(p for p in scene_paths if p.endswith(".py") and (
+        p.startswith(package) or p.startswith("taskdev/") and "/assets/" not in p))
+
     # The recording identity hashes some files without importing them. Use
     # the exact list from this revision to preserve the recorded fingerprint.
     identity = "dexjoco/dexjoco/sim/isaaclab/newton_determinism.py"
@@ -167,10 +162,27 @@ def runtime_sources(repo, commit, entries, tasks, modules):
             if not isinstance(fingerprint_files, tuple) or not all(
                     isinstance(path, str) and path in entries for path in fingerprint_files):
                 raise ValueError(f"Invalid collector physics fingerprint paths in {commit}")
-            paths.update(fingerprint_files)
+            seeds.update(p for p in fingerprint_files if p.startswith(package) and p.endswith(".py"))
             break
     else:
         raise ValueError(f"Missing collector physics fingerprint paths in {commit}")
+
+    paths = set()
+    pending = list(seeds.intersection(entries))
+    while pending:
+        name = pending.pop()
+        if name in paths:
+            continue
+        paths.add(name)
+        for parent in Path(name).parents:
+            init = str(parent / "__init__.py")
+            if init in entries and init not in paths:
+                pending.append(init)
+        for stem in module_imports(repo, entries[name][1], name):
+            for filename in (stem + ".py", stem + "/__init__.py"):
+                if filename in entries and filename not in paths:
+                    pending.append(filename)
+    paths.update(fingerprint_files)
     for name in tuple(paths):
         if name in entries and name.endswith(".py"):
             paths.update(str(parent / "__init__.py") for parent in Path(name).parents)
@@ -238,6 +250,8 @@ def scene_assets(tasks):
             prefixes.add(usd + "lw_native_articulation/")
         if task.startswith("g02_"):
             prefixes.add(usd + "g02_repair_close_device/")
+        if task == "c10_two_stage_charging":
+            prefixes.add(usd + "g06_softmimicgen_rope/")
         if task.startswith("d09_"):
             prefixes.add(XML + "assets/d09_prepare_coffee/")
         if task.startswith("bench320_fu006_"):
@@ -255,11 +269,25 @@ def is_scene_resource(path):
     # or directory hashes, including source meshes and exporter thumbnails.
     if path.startswith("dexjoco/dexjoco/sim/envs/usd/"):
         return True
-    if path.endswith("/source/painted_wooden_cabinet_4k.gltf.zip"):
-        return True  # FU001 also checks the hash of its CC0 source archive.
     parts = Path(path).parts
     return (not {".thumbs", "previews", "source", "__pycache__"}.intersection(parts)
             and not path.lower().endswith((".blend", ".blend1", ".step", ".stp")))
+
+
+def manifest_archive(manifest_path, manifest):
+    """AS019 and FU001 validate their conversion input during scene construction."""
+    provenance = manifest.get("provenance", {})
+    source_dir = Path(manifest_path).parent / "source"
+    if "archive_path" in provenance:
+        archive = Path(provenance["archive_path"])
+    elif "archive_name" in provenance:
+        archive = source_dir / provenance["archive_name"]
+    else:
+        return None
+    digest = provenance.get("archive_sha256", "")
+    if ".." in archive.parts or not archive.is_relative_to(source_dir) or not re.fullmatch("[0-9a-f]{64}", digest):
+        raise ValueError(f"Invalid conversion archive in {manifest_path}")
+    return archive.as_posix(), digest
 
 def xml_closure(repo, entries, tasks, parsed):
     """Resolve MJCF references in the selected scene and the source robot templates."""
@@ -271,6 +299,10 @@ def xml_closure(repo, entries, tasks, parsed):
         if XML + name not in entries:
             raise ValueError(f"Missing source scene {name} for {task}")
         pending.extend((XML + name, XML + name.replace("_wuji1.xml", "_wuji2.xml")))
+        if task == "ycb10_marker_finger_gait":
+            # The reset chooses the marker size from the recorded seed. The
+            # small model is loaded by the scene code outside the MJCF include tree.
+            pending.append(XML + "ycb10_small_marker_finger_gait_objects.xml")
     pending.extend(XML + f"rokae_wuji{hand}_{part}.xml"
                    for hand in (1, 2) for part in ("left", "right", "bimanual"))
     seen = set()
@@ -338,7 +370,18 @@ def build(repo, lfs, output, selected_revisions=None):
             paths = {p for p in entries if select(p, tasks)}
             asset_roots = scene_assets(tasks)
             paths.update(p for p in entries if p.startswith(asset_roots) and is_scene_resource(p))
-            paths.update(runtime_sources(repo, commit, entries, tasks, modules))
+            archives = {}
+            for path in sorted(paths):
+                if path.startswith("taskdev/tasks/") and path.endswith("/asset_manifest.json"):
+                    manifest = json.loads(git(repo, "cat-file", "blob", entries[path][1]))
+                    conversion_input = manifest_archive(path, manifest)
+                    if conversion_input:
+                        source_path, expected_digest = conversion_input
+                        if source_path not in entries:
+                            raise ValueError(f"Missing conversion archive referenced by {path}: {source_path}")
+                        archives[source_path] = expected_digest
+            paths.update(archives)
+            paths.update(runtime_sources(repo, commit, entries, tasks, modules, paths))
             paths.update(xml_closure(repo, entries, tasks, parsed))
             paths.update(p for p in ("dexjoco/dexjoco/runtime/nvidia_egl_vendor.json",
                                      "dexjoco/dexjoco/sim/background_catalog.json",
@@ -360,6 +403,8 @@ def build(repo, lfs, output, selected_revisions=None):
                             raise ValueError(f"Damaged LFS object for {name}")
                     blobs[blob] = add(data)
                 files[name] = [blobs[blob], mode]
+                if name in archives and blobs[blob] != archives[name]:
+                    raise ValueError(f"Conversion archive digest differs from the recorded manifest: {name}")
             driver_commit = commit if DRIVER in entries else FALLBACK_DRIVER
             texture = "scripts/newton_wuji2_box_texture.py"
             if texture not in files:

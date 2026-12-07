@@ -1,5 +1,6 @@
 """CPU regressions for public physical replay preparation and validation."""
 import json
+import hashlib
 import importlib.util
 import os
 import subprocess
@@ -131,6 +132,8 @@ class EpisodeInputTests(unittest.TestCase):
         self.manifest["software"]["git"]["commit"] = sha
         self.manifest["software"]["git"]["dirty"] = True
         self.manifest["environment"] = {"variables": {"DEXJOCO_BACKGROUND_MODE": "off"}}
+        self.manifest["recording"].update(source_scene_generation=8, episode_reset_ordinal=7,
+                                          source_scene_rebuild_per_reset=True)
         self.metadata(allow_dirty=True)
         with zipfile.ZipFile(self.root / "replay.zarr.zip", "w") as packed:
             packed.writestr(".zgroup", "{}")
@@ -141,7 +144,7 @@ import json, os, sys
 from pathlib import Path
 stage, report = Path(sys.argv[1]), Path(sys.argv[3])
 manifest = json.loads((stage / 'replay_manifest.json').read_bytes())
-assert sys.argv[2] == '--report' and sys.argv[4:7] == ['--extend-steps', '0', '--render-dir']
+assert sys.argv[2] == '--report' and sys.argv[4:9] == ['--extend-steps', '0', '--prior-resets', '1', '--render-dir']
 assert (stage / 'replay.zarr/data/succeed/.zarray').is_file()
 assert manifest['recording']['target_label'] == 'pear'
 assert os.environ['DEXJOCO_BACKGROUND_MODE'] == 'off'
@@ -149,7 +152,7 @@ cache = Path(os.environ['DEXJOCO_ISAACLAB_CACHE'])
 assert cache.parent == stage.parent and cache.name == 'scene-cache'
 views = ('main', 'wrist_left', 'wrist_right')
 for key in views:
-    (Path(sys.argv[7]) / (key + '.mp4')).write_bytes(b'test')
+    (Path(sys.argv[9]) / (key + '.mp4')).write_bytes(b'test')
 report.write_text(json.dumps(dict(passed=True, replay_commit=manifest['software']['git']['commit'],
                                   exact_render=True, steps_recorded=134, steps_executed=134,
                                   trace_within_tolerance=True, reset_violations={},
@@ -159,26 +162,66 @@ report.write_text(json.dumps(dict(passed=True, replay_commit=manifest['software'
 """
         with tempfile.TemporaryDirectory() as work:
             work = Path(work)
+            snapshot = work / "cache" / "bundle-digest" / sha
+            snapshot.mkdir(parents=True)
+            driver = snapshot / "scripts" / "physics_replay.py"
+            driver.parent.mkdir()
+            driver.touch(mode=0o555)
             args = SimpleNamespace(episode=self.root, report=work / "report.json", bundle=work / "bundle.zip",
                                    cache=work / "cache", allow_dirty_source=True, toolchain=None,
                                    overlay=None, lab=work / "lab", render_dir=work / "videos", render=False)
 
             def run_child(source, argv, **kwargs):
-                self.assertEqual(source, work)
+                self.assertTrue(source.is_relative_to(args.cache))
+                self.assertFalse((source / "scripts/physics_replay.py").samefile(driver))
+                self.assertEqual(Path(argv[0]), source / "scripts/physics_replay.py")
+                self.assertEqual(Path(argv[0]).stat().st_mode & 0o777, 0o755)
                 self.assertEqual(kwargs["lab"], args.lab)
                 return [sys.executable, "-c", child, *argv[1:]], os.environ.copy()
 
-            with patch("physics_runtime.materialize", return_value=work), patch("physics_toolchain.command", run_child):
+            with patch("physics_runtime.materialize", return_value=snapshot), patch("physics_toolchain.command", run_child):
                 self.assertEqual(replay.run(args), 0)
             report = json.loads(args.report.read_bytes())
             self.assertEqual(report["recorded_target_label"], "pear")
             self.assertEqual(report["environment_schema_version"], 3)
             self.assertEqual(report["runtime_bundle_sha256"], physics_runtime.PIN.read_text().split()[0])
             self.assertEqual(report["episode_id"], "fruit-demo")
+            self.assertEqual(report["prior_resets_requested"], 1)
+            self.assertEqual(report["source_episode_reset_ordinal"], 7)
             self.assertTrue(report["videos_complete"])
             self.assertEqual(report["verification_mode"], "clean_commit_comparison_for_modified_recording")
             self.assertFalse(report["certification_eligible"])
         self.assertFalse((self.root / "replay.zarr").exists())
+
+    def test_scene_warmup_follows_recorded_scene_generation(self):
+        for rebuild, generation, ordinal, expected in (
+                (True, 0, 0, 0), (True, 0, 110, 0), (False, 0, 8, 0),
+                (True, 1, 0, 1), (True, 44, 44, 1), (None, None, None, 0)):
+            with self.subTest(rebuild=rebuild, generation=generation, ordinal=ordinal):
+                self.assertEqual(replay.prior_resets_for({
+                    "source_scene_rebuild_per_reset": rebuild, "source_scene_generation": generation,
+                    "episode_reset_ordinal": ordinal}), expected)
+
+    def test_archived_pbr_maps_are_visible_to_collector_suffix_lookup(self):
+        input_dir = self.root / "replay_assets/table_material"
+        input_dir.mkdir(parents=True)
+        layer = input_dir / "material.usda"
+        layer.write_text("layer")
+        hashes = {}
+        for role in ("Color", "NormalGL", "Roughness", "Metalness"):
+            data = role.encode()
+            digest = hashlib.sha256(data).hexdigest()
+            filename = digest[:12] + "_Metal01_2K-JPG_" + role + ".jpg"
+            (input_dir / filename).write_bytes(data)
+            hashes[filename] = digest
+        appearance = {"layer": "replay_assets/table_material/material.usda",
+                      "sha256": hashlib.sha256(layer.read_bytes()).hexdigest(), "textures": hashes}
+        stage = self.root / "stage"
+        replay.stage_table_appearance(self.root, stage, {"assets": {"table_appearance": appearance}})
+        for name in hashes:
+            actual = stage / "replay_assets/table_material" / name
+            self.assertTrue(actual.samefile(actual.with_name(name.split("_", 1)[1])))
+            self.assertFalse((input_dir / name.split("_", 1)[1]).exists())
 
     def test_nonfinite_simulator_error_can_be_saved_as_valid_json(self):
         raw = self.root / "error.json"
@@ -240,7 +283,7 @@ def table_render_context(episode, mode):
     assert mode == "recorded"
     return nullcontext()
 def available_table_textures():
-    return (Path("archived-color.jpg"),) * 2
+    return Path("archived-color.jpg"), Path("0123456789ab_archived-color.jpg")
 def material_catalog():
     return [{"maps":{"color":name}} for name in ("metal/Metal_Color.jpg", "wood/Wood_Color.jpg")]
 def author_table_material(stage, path, *, texture):
@@ -272,6 +315,9 @@ def reset(env, recording):
     return observation
 
 def replay(manifest, args, step_count, task_name, raw_env):
+    os.environ["DEXJOCO_NEWTON_REPLAY_PROFILE"] = str(
+        newton_schema["determinism"]["profile"]
+    )
     source = {}
     source_succeed = None
     def snapshot(index: int, *, after):
@@ -285,6 +331,11 @@ def replay(manifest, args, step_count, task_name, raw_env):
         )
         for index in range(step_count):
             after = snapshot(index, after=True)
+            result = (
+                run_newton_drive_control_step(
+                    raw_env, trace, schema, drive_path.control_step(after)
+                )
+            )
             poses = [observation["newton_task_rigid_body_state"], reference["newton_task_rigid_body_state"],
                      next_observation["newton_task_rigid_body_state"], after["newton_task_rigid_body_state"]]
 '''
@@ -300,6 +351,45 @@ def replay(manifest, args, step_count, task_name, raw_env):
                          {"seed": 10, "target_label": "pear"})
         self.assertEqual(ns["reset"](Scene(), {"episode_reset_seed": 10}), {"seed": 10})
         self.assertEqual(ns["_git_head"](), COMMIT)
+        with patch.dict(os.environ, {}, clear=True):
+            adapter._apply_replay_profile({"determinism": {}})
+            self.assertNotIn("DEXJOCO_NEWTON_REPLAY_PROFILE", os.environ)
+            adapter._apply_replay_profile({"determinism": {"profile": "local_debug_v1"}})
+            self.assertEqual(os.environ["DEXJOCO_NEWTON_REPLAY_PROFILE"], "local_debug_v1")
+
+    @unittest.skipUnless(importlib.util.find_spec("numpy"), "requires NumPy")
+    def test_as019_combines_live_contact_controller_and_recorded_drives(self):
+        from types import SimpleNamespace
+        import numpy as np
+
+        events = []
+        class Scene:
+            _hand_action_dim = 20
+            def _as019_pre_substep(self, index, count):
+                events.append(("force", index, count))
+            def _apply_action(self, commands):
+                events.append(("action", commands["right"][0], commands["left"][0]))
+        scene = Scene()
+        scene._dexjoco_pre_physics_substep_callback = scene._as019_pre_substep
+        class Trace:
+            def apply_robot_joint_targets(self, target, schema):
+                events.append(("target", target))
+                return 1
+        def native(env, trace, schema, drive):
+            self.assertIsNone(env._dexjoco_pre_physics_substep_callback)
+            for i in range(drive.substep_count):
+                self.assertEqual(trace.apply_robot_joint_targets(i + 2, schema), 1)
+            raise RuntimeError("simulator stopped")
+        args = (native, scene, Trace(), {}, SimpleNamespace(substep_count=2),
+                np.arange(54), "right_pose_hand_then_left_pose_hand")
+        with self.assertRaisesRegex(RuntimeError, "simulator stopped"):
+            adapter._as019_control_step(*args)
+        self.assertEqual(events, [("action", 0, 27), ("force", 0, 2), ("target", 2),
+                                  ("force", 1, 2), ("target", 3)])
+        self.assertEqual(scene._dexjoco_pre_physics_substep_callback, scene._as019_pre_substep)
+        scene._dexjoco_pre_physics_substep_callback = lambda *_: None
+        with self.assertRaisesRegex(RuntimeError, "original"):
+            adapter._as019_control_step(*args)
 
     @unittest.skipUnless(importlib.util.find_spec("numpy"), "requires NumPy")
     def test_snapshot_preserves_success_state_and_contacts_declared_by_task(self):

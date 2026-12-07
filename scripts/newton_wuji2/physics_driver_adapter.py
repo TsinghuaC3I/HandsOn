@@ -53,6 +53,12 @@ def _episode_reset_kwargs(recording):
     return kwargs
 
 
+def _apply_replay_profile(newton_schema):
+    profile = newton_schema.get("determinism", {}).get("profile")
+    if profile is not None:
+        os.environ["DEXJOCO_NEWTON_REPLAY_PROFILE"] = str(profile)
+
+
 def _configure_recorded_cameras(manifest, render_videos):
     """Restore the live camera setup used by the frozen P0-02 collector."""
     recording = manifest["recording"]
@@ -87,6 +93,42 @@ def _recorded_scene_options(manifest):
     if manifest["task"]["name"] == "p0_02_hold_lever_open_latched_door" and recording.get("headless") is True:
         return {"headless": True, "hz": 0, "render_resolution": (720, 960)}
     return {}
+
+
+def _as019_control_step(native_step, raw_env, trace, schema, drive, action, layout):
+    """Keep the collector's contact-dependent grasp forces and exact robot commands."""
+    import numpy as np
+
+    if layout != "right_pose_hand_then_left_pose_hand":
+        raise ValueError(f"Unknown AS019 action layout {layout!r}")
+    action = np.asarray(action)
+    width = 7 + raw_env._hand_action_dim
+    if action.shape != (2 * width,) or not np.isfinite(action).all():
+        raise ValueError("Invalid recorded AS019 hand commands")
+    name = "_dexjoco_pre_physics_substep_callback"
+    task_force = getattr(raw_env, name, None)
+    if not callable(task_force) or task_force != raw_env._as019_pre_substep:
+        raise RuntimeError("AS019 requires its original contact-driven pre-substep callback")
+    # _apply_action updates the operator's commanded poses and hand closure.
+    # The live force controller uses these commands to release/maintain grasp.
+    # The robot drives are supplied from the recording without solving IK.
+    raw_env._apply_action({"right": action[:width], "left": action[width:]})
+
+    class TaskDriveTrace:
+        substep = 0
+
+        def apply_robot_joint_targets(self, targets, recorded_schema):
+            task_force(self.substep, drive.substep_count)
+            self.substep += 1
+            return trace.apply_robot_joint_targets(targets, recorded_schema)
+
+    # The collector's replay helper owns the pre-step slot while it validates
+    # and applies each drive. Compose the known force hook at that boundary.
+    setattr(raw_env, name, None)
+    try:
+        return native_step(raw_env, TaskDriveTrace(), schema, drive)
+    finally:
+        setattr(raw_env, name, task_force)
 
 
 def _physics_snapshots(data, fields):
@@ -145,8 +187,10 @@ def adapt_driver(source: str, revision: str) -> str:
     replacements = {
         "rigid_state_errors": inspect.getsource(rigid_state_errors),
         "_apply_recorded_environment": inspect.getsource(_apply_recorded_environment)
-        + "\n\n" + inspect.getsource(_episode_reset_kwargs) + "\n\n" + inspect.getsource(_configure_recorded_cameras)
-        + "\n\n" + inspect.getsource(_recorded_scene_options) + "\n\n" + inspect.getsource(_physics_snapshots),
+        + "\n\n" + inspect.getsource(_episode_reset_kwargs) + "\n\n" + inspect.getsource(_apply_replay_profile)
+        + "\n\n" + inspect.getsource(_configure_recorded_cameras)
+        + "\n\n" + inspect.getsource(_recorded_scene_options) + "\n\n" + inspect.getsource(_as019_control_step)
+        + "\n\n" + inspect.getsource(_physics_snapshots),
         "_git_head": f'def _git_head() -> str:\n    return "{revision}"\n',
     }
     lines = source.splitlines(keepends=True)
@@ -156,6 +200,13 @@ def adapt_driver(source: str, revision: str) -> str:
         node = functions[name]
         lines[node.lineno - 1:node.end_lineno] = [replacements[name]]
     adapted = "".join(lines)
+    required_profile = ('    os.environ["DEXJOCO_NEWTON_REPLAY_PROFILE"] = str(\n'
+                        '        newton_schema["determinism"]["profile"]\n    )')
+    if adapted.count(required_profile) != 1:
+        raise ValueError(f"Unrecognized determinism settings in driver for {revision}")
+    adapted = adapted.replace(required_profile, "    _apply_replay_profile(newton_schema)")
+    adapted = adapted.replace("sorted(comparator.first_violation.items(), key=lambda kv: kv[1])[:12]",
+                              "sorted(comparator.first_violation.items(), key=lambda kv: kv[1])")
     before = 'observation, _info = env.reset(seed=int(recording["episode_reset_seed"]))'
     if adapted.count(before) != 1:
         raise ValueError(f"Unrecognized episode reset in driver for {revision}")
@@ -188,6 +239,16 @@ def adapt_driver(source: str, revision: str) -> str:
     # targets directly bypasses this evaluator hook.
     adapted = adapted.replace(step, '            if task_name == "bench320_bc012_dual_can_synchronized_bin_load":\n'
                               '                raw_env._postprocess_hand_action()\n' + step)
+    invoke = ('run_newton_drive_control_step(\n'
+              '                    raw_env, trace, schema, drive_path.control_step(after)\n                )')
+    if adapted.count(invoke) != 1:
+        raise ValueError(f"Unrecognized recorded drive invocation in {revision}")
+    adapted = adapted.replace(invoke, '_as019_control_step(\n'
+                              '                    run_newton_drive_control_step, raw_env, trace, schema,\n'
+                              '                    drive_path.control_step(after), data["action"][index],\n'
+                              '                    recording["action_storage_layout"],\n'
+                              '                ) if task_name == "b320_as019_screwdriver_safe_orientation_handover"\n'
+                              '                else ' + invoke)
     adapted = adapted.replace(cameras, "    _configure_recorded_cameras(manifest, args.render_dir is not None)")
     return adapted.replace(constructor, constructor + "\n            **_recorded_scene_options(manifest),")
 
@@ -212,7 +273,8 @@ def run_with_recorded_table(receipt_path, driver, driver_args):
     # its RNG draw. Keep the catalog identity as well so we can check the
     # material it actually selects on the final episode reset.
     with table_materials.table_render_context(episode, "recorded"):
-        textures = tuple(CatalogTexture(path) for path in table_materials.available_table_textures())
+        textures = tuple(CatalogTexture(path.with_name(re.sub(r"^[0-9a-f]{12}_", "", path.name)))
+                         for path in table_materials.available_table_textures())
         for texture, item in zip(textures, table_materials.material_catalog(), strict=True):
             texture.catalog_name = Path(item["maps"]["color"]).name
         author = table_materials.author_table_material

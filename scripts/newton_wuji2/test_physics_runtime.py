@@ -1,6 +1,7 @@
 """Run the snapshot integrity checks with a miniature release and no simulator."""
 import hashlib
 import json
+import shutil
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -25,8 +26,8 @@ class MaterializeTests(unittest.TestCase):
         self.digest = hashlib.sha256(self.payload).hexdigest()
         self.make_bundle()
 
-    def make_bundle(self, *, filename="scripts/physics_replay.py", contents=None):
-        record = {"tasks": self.tasks, "files": {filename: [self.digest, 0o755]}}
+    def make_bundle(self, *, filename="scripts/physics_replay.py", mode=0o755, contents=None):
+        record = {"tasks": self.tasks, "files": {filename: [self.digest, mode]}}
         with ZipFile(self.bundle, "w") as archive:
             archive.writestr("index.json", json.dumps({"format": 1, "revisions": {self.commit: record}}))
             archive.writestr("objects/" + self.digest, self.payload if contents is None else contents)
@@ -56,6 +57,23 @@ class MaterializeTests(unittest.TestCase):
             first, second = pool.map(lambda rev: runtime.materialize(self.bundle, rev, self.cache), revisions)
         self.assertTrue((first / name).samefile(second / name))
         self.assertEqual((first / name).stat().st_mode & 0o222, 0)
+
+    def test_repeated_hard_reset_can_replace_mesh_alias_without_modifying_shared_cache(self):
+        name = "assets/visuals/marbles.obj"
+        self.make_bundle(filename=name, mode=0o644)
+        snapshot = self.extract()
+        self.assertEqual((snapshot / name).stat().st_mode & 0o777, 0o444)
+        # Reuse an already materialized snapshot, as on machines with the previous launcher.
+        checkout = runtime.writable_checkout(self.extract(), self.root / "checkout")
+        mesh = checkout / name
+        self.assertFalse(mesh.samefile(snapshot / name))
+        alias = self.root / "scene-cache" / "alias"
+        shutil.copytree(mesh.parent, alias, dirs_exist_ok=True)
+        self.assertEqual((alias / mesh.name).stat().st_mode & 0o777, 0o644)
+        mesh.write_bytes(b"private edit")
+        shutil.copytree(mesh.parent, alias, dirs_exist_ok=True)
+        self.assertEqual((alias / mesh.name).read_bytes(), b"private edit")
+        self.assertEqual((self.extract() / name).read_bytes(), self.payload)
 
     def test_modified_zip_is_rejected_before_cache_reuse(self):
         self.extract()
