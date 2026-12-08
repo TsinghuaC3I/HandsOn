@@ -65,7 +65,7 @@ visual and goal-preserving prompt randomization.
 | [Policy integration](docs/custom_policy_integration.md) | Policy contract, transports, history inputs and scoring exceptions |
 | [Default rendering](docs/rendering.md) | Asset and capture contracts of the default appearance |
 | [Newton evaluation](docs/newton-evaluation.md) | Optional Newton backend for insert-peg and place-fruit-in-bucket |
-| [Newton + Wuji2 trajectories](docs/newton-wuji2-dataset.md) | 10,000 raw trajectories and their three-view renderer |
+| [Newton + Wuji2 trajectories](docs/newton-wuji2-dataset.md) | 10,000 raw trajectories from 50 tasks, three-view rendering, and [recording-era Newton physical replay](docs/newton-wuji2-dataset.md#physical-replay) |
 | [Expert replay](docs/expert-replay.md) | Replaying released expert episodes, with tested scope and limits |
 | [Leaderboard](docs/leaderboard.md) · [submission guide](leaderboard/README.md) | The unified table, its protocol and how to submit |
 

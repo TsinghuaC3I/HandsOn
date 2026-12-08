@@ -1,0 +1,2392 @@
+{
+  "selection_sha256": "a9b2aa504d09fc8a26669a73cc18264d98b8f3e528cff42637c2cc113552d704",
+  "tasks": {
+    "b320_two_block_midair_face_mating": {
+      "task_id": "01",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "b913d5f7601b3ff61a69e3c885d523f86d087192": {
+          "episodes": 2,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 118,
+          "dirty": 0
+        },
+        "4a642c18583fa323e0fb532480997d78bf04abd9": {
+          "episodes": 38,
+          "dirty": 0
+        },
+        "fa9c9275813163e745d215cf1da2e5e9627d5b98": {
+          "episodes": 38,
+          "dirty": 38
+        },
+        "fa02242e91b3321b473c338d662b3fe0fd483b86": {
+          "episodes": 2,
+          "dirty": 0
+        },
+        "a437610cbb5a2146ba50d5aee65b46fd03ead0fe": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "9eca8d30978f02f2bca6692e37a11ab8c44c70c3": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 200
+      }
+    },
+    "c10_two_stage_charging": {
+      "task_id": "02",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "ddf440294d0dd6a0fa87778708cb06a5b44c6b2c": {
+          "episodes": 48,
+          "dirty": 18
+        },
+        "5f5575e560d8738dbfaa2ab7f40ae284793e5219": {
+          "episodes": 23,
+          "dirty": 0
+        },
+        "a62102238f2e5199f1d71286ed96bfb4b84418be": {
+          "episodes": 17,
+          "dirty": 0
+        },
+        "9da8c5d43e14a342b21c3de590a1057f7e2dfa69": {
+          "episodes": 54,
+          "dirty": 0
+        },
+        "60b0f1385e268df2abb73958ca56163dac9e8065": {
+          "episodes": 5,
+          "dirty": 0
+        },
+        "4a3c2bafa61718511a03f35dbd1f5f80bd276039": {
+          "episodes": 11,
+          "dirty": 0
+        },
+        "ce8bb11ff6a3ed897c36290dcbf37c843cc76197": {
+          "episodes": 26,
+          "dirty": 13
+        },
+        "a9ede08f2c310f58a32b1f19a3a26dc0e31b56bd": {
+          "episodes": 2,
+          "dirty": 0
+        },
+        "4a6a4b18f163677115cb8b27d2d0904172b3a2b2": {
+          "episodes": 8,
+          "dirty": 1
+        },
+        "7bb6a804cc9c5c4420d30a2b075707a209995dba": {
+          "episodes": 2,
+          "dirty": 0
+        },
+        "5cb2d49945754606ed32219f7f5c78f83cb0abad": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "f19fe3c58f2d24f1a6fd12c3c2313a85c4783dff": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "ad0220025b484ae7f50c8bcb24d3dea35cbae778": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "bee46caeececf9854739bff223a319e6e7ad5b6f": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 200
+      }
+    },
+    "b05_clear_box_lid": {
+      "task_id": "03",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "c490d40e994b7b51445d5aafc766766f431e3960": {
+          "episodes": 15,
+          "dirty": 0
+        },
+        "6cb623861b9869c3f40f498c5f85a3e158d7bcba": {
+          "episodes": 47,
+          "dirty": 0
+        },
+        "d826e3a2e3931013d9cae8146a29d270ccdf0fd7": {
+          "episodes": 34,
+          "dirty": 0
+        },
+        "56693f2c3c3f50955e2972923614839c3a2acb2d": {
+          "episodes": 22,
+          "dirty": 0
+        },
+        "55a5d4cb4d1d196ed7d0f4ddccb5ab0b2ada93fe": {
+          "episodes": 13,
+          "dirty": 0
+        },
+        "3f67bb2744eb006c17126681a38baa8b1167f3a7": {
+          "episodes": 19,
+          "dirty": 19
+        },
+        "bee46caeececf9854739bff223a319e6e7ad5b6f": {
+          "episodes": 2,
+          "dirty": 0
+        },
+        "b6c02c16536a8bba53f7fee2679bc1cf470735a4": {
+          "episodes": 6,
+          "dirty": 0
+        },
+        "762598da71bf44ea2a3c3b2079db704b6b33abed": {
+          "episodes": 8,
+          "dirty": 0
+        },
+        "7b27d1c40dd4b7854820dd073b0f9d401ebdf726": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "1519b9a0398d91bc3c6379d01ed77c60e58add45": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "f5c2405630108effcd2608be8a7a7877743fd01d": {
+          "episodes": 12,
+          "dirty": 12
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "c4e3314680004e4abec2d50737b57dccbcc59149": {
+          "episodes": 9,
+          "dirty": 0
+        },
+        "57440252356dfc160825902df4cfa263a515a3cb": {
+          "episodes": 2,
+          "dirty": 0
+        },
+        "b913d5f7601b3ff61a69e3c885d523f86d087192": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "4a642c18583fa323e0fb532480997d78bf04abd9": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "2e5343c6cb7378be262fb89cfd637512f4c5deab": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "fa9c9275813163e745d215cf1da2e5e9627d5b98": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "b195b070b8c357baa43de4e83ba152847d975ee5": {
+          "episodes": 2,
+          "dirty": 0
+        },
+        "fa02242e91b3321b473c338d662b3fe0fd483b86": {
+          "episodes": 2,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 136,
+        "4": 64
+      }
+    },
+    "b01_pitcher_lid": {
+      "task_id": "04",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "5b359fceb482e7ee7ad848a41b7db0495d2538c1": {
+          "episodes": 134,
+          "dirty": 39
+        },
+        "55a5d4cb4d1d196ed7d0f4ddccb5ab0b2ada93fe": {
+          "episodes": 16,
+          "dirty": 0
+        },
+        "b195b070b8c357baa43de4e83ba152847d975ee5": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "fa9c9275813163e745d215cf1da2e5e9627d5b98": {
+          "episodes": 17,
+          "dirty": 0
+        },
+        "ab73174c81ef961a4268c98ffd73003ae0e964fb": {
+          "episodes": 5,
+          "dirty": 0
+        },
+        "b913d5f7601b3ff61a69e3c885d523f86d087192": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "1519b9a0398d91bc3c6379d01ed77c60e58add45": {
+          "episodes": 5,
+          "dirty": 0
+        },
+        "8ce8385993d4360380a31d0331aabfdb36ac4f51": {
+          "episodes": 2,
+          "dirty": 0
+        },
+        "7a1b8086cfa66fdceddeb5106ba1f15e69d82dda": {
+          "episodes": 11,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "b6c02c16536a8bba53f7fee2679bc1cf470735a4": {
+          "episodes": 7,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 200
+      }
+    },
+    "b320_cup_stabilized_faucet_open": {
+      "task_id": "05",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "decdc1ca50013dcab19dbe62a4200e5aed5ad43c": {
+          "episodes": 133,
+          "dirty": 0
+        },
+        "ce8c388d674ab738cc7d63a86537c3b85ee9575c": {
+          "episodes": 46,
+          "dirty": 0
+        },
+        "6766e6184216da678e27884087d1e15fd1970d75": {
+          "episodes": 7,
+          "dirty": 0
+        },
+        "f5ca1da81e26d3499e0dcca47d3b07c1ff60852d": {
+          "episodes": 3,
+          "dirty": 3
+        },
+        "2e5343c6cb7378be262fb89cfd637512f4c5deab": {
+          "episodes": 8,
+          "dirty": 0
+        },
+        "814f5ab8b87f07ab9d6a4357dd70c3ac903d1140": {
+          "episodes": 2,
+          "dirty": 0
+        },
+        "57fd45e00d67e97b67634a074561ad389e3e1841": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 190,
+        "3": 10
+      }
+    },
+    "g02_repair_close_device": {
+      "task_id": "06",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "091fdd64e4f77b729cb29d4934c705c9207a2a36": {
+          "episodes": 16,
+          "dirty": 0
+        },
+        "ff007b2f99b4c94eececb74627637a7d766be729": {
+          "episodes": 113,
+          "dirty": 0
+        },
+        "bee46caeececf9854739bff223a319e6e7ad5b6f": {
+          "episodes": 31,
+          "dirty": 0
+        },
+        "e34c6cc45d8b72b19dff5e2dfa00549c4e5fdae8": {
+          "episodes": 10,
+          "dirty": 0
+        },
+        "b77de722caf1b965368493c303cc02a2514ec7fa": {
+          "episodes": 21,
+          "dirty": 0
+        },
+        "60839b134e9e5d64e2a4befb075f8a84de3f27b0": {
+          "episodes": 6,
+          "dirty": 0
+        },
+        "96894846dc27271cde99b6a9e4884f6eb3ae4c29": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "2e5343c6cb7378be262fb89cfd637512f4c5deab": {
+          "episodes": 2,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 197,
+        "3": 3
+      }
+    },
+    "ycb08_spatula_flip_sponge": {
+      "task_id": "07",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "8589006851123b472458bae4f46c4c57f9d23864": {
+          "episodes": 68,
+          "dirty": 0
+        },
+        "f5c2405630108effcd2608be8a7a7877743fd01d": {
+          "episodes": 22,
+          "dirty": 8
+        },
+        "fcf9ab8f8578abd18165ab9dcf3960b58c48e68b": {
+          "episodes": 5,
+          "dirty": 0
+        },
+        "df80d6defe3a822bebac9476f1978fbe05c7aac3": {
+          "episodes": 45,
+          "dirty": 0
+        },
+        "7bb6a804cc9c5c4420d30a2b075707a209995dba": {
+          "episodes": 18,
+          "dirty": 0
+        },
+        "3f67bb2744eb006c17126681a38baa8b1167f3a7": {
+          "episodes": 3,
+          "dirty": 0
+        },
+        "738b924e60599ebf77bd44a6b612e00e6ec59fbb": {
+          "episodes": 20,
+          "dirty": 0
+        },
+        "855780ae8d53245a7ff24a5aec740893689d5c14": {
+          "episodes": 7,
+          "dirty": 0
+        },
+        "1b43d002f13aacc147172f1e66dd5148216f3eb9": {
+          "episodes": 9,
+          "dirty": 0
+        },
+        "d598e638d4c63ef1d121c9e8c76a3d6c581446ee": {
+          "episodes": 2,
+          "dirty": 0
+        },
+        "96894846dc27271cde99b6a9e4884f6eb3ae4c29": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 199,
+        "3": 1
+      }
+    },
+    "c01_hammer_nail": {
+      "task_id": "08",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "b6c02c16536a8bba53f7fee2679bc1cf470735a4": {
+          "episodes": 31,
+          "dirty": 0
+        },
+        "3df4af29d38340d1c80a1a113d817fd480e7122d": {
+          "episodes": 14,
+          "dirty": 0
+        },
+        "2e5343c6cb7378be262fb89cfd637512f4c5deab": {
+          "episodes": 46,
+          "dirty": 0
+        },
+        "5b359fceb482e7ee7ad848a41b7db0495d2538c1": {
+          "episodes": 81,
+          "dirty": 43
+        },
+        "96894846dc27271cde99b6a9e4884f6eb3ae4c29": {
+          "episodes": 15,
+          "dirty": 0
+        },
+        "8328e1946937766288f2cfdcfea96a8ee1352911": {
+          "episodes": 2,
+          "dirty": 0
+        },
+        "f25a0cd416737ebc2c62b804226dd43097914e99": {
+          "episodes": 6,
+          "dirty": 2
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "f4dacf45470709b0cbceaeadb4e4865a41e63d0b": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "b913d5f7601b3ff61a69e3c885d523f86d087192": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "b195b070b8c357baa43de4e83ba152847d975ee5": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "fa9c9275813163e745d215cf1da2e5e9627d5b98": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 200
+      }
+    },
+    "b03_peg_in_socket": {
+      "task_id": "09",
+      "dataset_generation": "nvidia_newton_cross_gpu_v2",
+      "revisions": {
+        "83f0690e78ab51036ab4d3d5436f607d4dcb9cae": {
+          "episodes": 17,
+          "dirty": 0
+        },
+        "c4e3314680004e4abec2d50737b57dccbcc59149": {
+          "episodes": 91,
+          "dirty": 0
+        },
+        "e688eaa8e92389aa3b5374964b0189f819d101d1": {
+          "episodes": 18,
+          "dirty": 12
+        },
+        "bee46caeececf9854739bff223a319e6e7ad5b6f": {
+          "episodes": 8,
+          "dirty": 0
+        },
+        "22bb0fa3bd0fe951b963a30505e11556656881a3": {
+          "episodes": 42,
+          "dirty": 0
+        },
+        "59d888e138f05b032a68ddf5279d1106b08615a0": {
+          "episodes": 10,
+          "dirty": 0
+        },
+        "ee1f1820be2a5f84b1b73bf966312e1d5fa34382": {
+          "episodes": 13,
+          "dirty": 0
+        },
+        "17ba0f9e21f5f543b8742d4757fad688e4d4b979": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 200
+      }
+    },
+    "b320_low_compression_carton_carry": {
+      "task_id": "10",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "a437610cbb5a2146ba50d5aee65b46fd03ead0fe": {
+          "episodes": 196,
+          "dirty": 0
+        },
+        "a52873f7efe427f833d18fc83a5598cfa5220e02": {
+          "episodes": 3,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 200
+      }
+    },
+    "c12_push_blocks_to_line": {
+      "task_id": "11",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "5b359fceb482e7ee7ad848a41b7db0495d2538c1": {
+          "episodes": 13,
+          "dirty": 0
+        },
+        "bee46caeececf9854739bff223a319e6e7ad5b6f": {
+          "episodes": 65,
+          "dirty": 0
+        },
+        "c4e3314680004e4abec2d50737b57dccbcc59149": {
+          "episodes": 79,
+          "dirty": 0
+        },
+        "aab6970defab20cb00333365bbb8ce165d7f647a": {
+          "episodes": 8,
+          "dirty": 0
+        },
+        "b6c02c16536a8bba53f7fee2679bc1cf470735a4": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 32,
+          "dirty": 0
+        },
+        "b913d5f7601b3ff61a69e3c885d523f86d087192": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "96894846dc27271cde99b6a9e4884f6eb3ae4c29": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 56,
+        "4": 144
+      }
+    },
+    "d02_bimanual_microwave_cook": {
+      "task_id": "12",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "aa04b1d7a0098f668d485af1d3acd4250df2707a": {
+          "episodes": 176,
+          "dirty": 0
+        },
+        "2e5343c6cb7378be262fb89cfd637512f4c5deab": {
+          "episodes": 15,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 5,
+          "dirty": 0
+        },
+        "4ff4cad750cd12a47cf17603442de14b4ae57e94": {
+          "episodes": 3,
+          "dirty": 0
+        },
+        "a668e09050b67dabb6afdd6e16209bb64d71d52e": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 200
+      }
+    },
+    "bench320_bc012_dual_can_synchronized_bin_load": {
+      "task_id": "13",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "5b359fceb482e7ee7ad848a41b7db0495d2538c1": {
+          "episodes": 49,
+          "dirty": 0
+        },
+        "a437610cbb5a2146ba50d5aee65b46fd03ead0fe": {
+          "episodes": 55,
+          "dirty": 0
+        },
+        "fa9c9275813163e745d215cf1da2e5e9627d5b98": {
+          "episodes": 67,
+          "dirty": 0
+        },
+        "c490d40e994b7b51445d5aafc766766f431e3960": {
+          "episodes": 25,
+          "dirty": 0
+        },
+        "b913d5f7601b3ff61a69e3c885d523f86d087192": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "b195b070b8c357baa43de4e83ba152847d975ee5": {
+          "episodes": 2,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 200
+      }
+    },
+    "c05_move_mouse_click": {
+      "task_id": "14",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "56eee38245ecc4da77bd2ec5bd53252681fd1883": {
+          "episodes": 163,
+          "dirty": 0
+        },
+        "b6c02c16536a8bba53f7fee2679bc1cf470735a4": {
+          "episodes": 36,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 200
+      }
+    },
+    "b320_dual_drawer_synchronized_open": {
+      "task_id": "15",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "fa9c9275813163e745d215cf1da2e5e9627d5b98": {
+          "episodes": 123,
+          "dirty": 39
+        },
+        "96894846dc27271cde99b6a9e4884f6eb3ae4c29": {
+          "episodes": 51,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 9,
+          "dirty": 0
+        },
+        "3df4af29d38340d1c80a1a113d817fd480e7122d": {
+          "episodes": 15,
+          "dirty": 0
+        },
+        "9eca8d30978f02f2bca6692e37a11ab8c44c70c3": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "6164379b8f2555f3b95a951ca402263fd7dff1ad": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 200
+      }
+    },
+    "bench320_fu015_laptop_base_stabilized_open": {
+      "task_id": "16",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "6bd62afc304c33cd300f6e45e5accde87fff1aec": {
+          "episodes": 100,
+          "dirty": 0
+        },
+        "ce8c388d674ab738cc7d63a86537c3b85ee9575c": {
+          "episodes": 92,
+          "dirty": 0
+        },
+        "ff007b2f99b4c94eececb74627637a7d766be729": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "267c4f934268138206d6622bcebfdd5b33d918cb": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "2da6af79fd2b8e5a564eb220fe5be7c6caba0b1c": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "6164379b8f2555f3b95a951ca402263fd7dff1ad": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "531716c6f3fd32d92d362991892d1428941ec51f": {
+          "episodes": 3,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 193,
+        "3": 7
+      }
+    },
+    "p0_02_hold_lever_open_latched_door": {
+      "task_id": "17",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "d598e638d4c63ef1d121c9e8c76a3d6c581446ee": {
+          "episodes": 198,
+          "dirty": 0,
+          "verified_source_receipts": 198
+        },
+        "ff007b2f99b4c94eececb74627637a7d766be729": {
+          "episodes": 2,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 200
+      }
+    },
+    "g08_micropipette_box_stabilized_lid_open": {
+      "task_id": "18",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "b77de722caf1b965368493c303cc02a2514ec7fa": {
+          "episodes": 15,
+          "dirty": 0
+        },
+        "8aae2f4dbefb6b882e7d02922c3de0fdbcad3a94": {
+          "episodes": 67,
+          "dirty": 0
+        },
+        "ff007b2f99b4c94eececb74627637a7d766be729": {
+          "episodes": 2,
+          "dirty": 0
+        },
+        "6bd62afc304c33cd300f6e45e5accde87fff1aec": {
+          "episodes": 113,
+          "dirty": 0
+        },
+        "d4edddeb8642bded4c9444db57db068bb36187c5": {
+          "episodes": 3,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 197,
+        "3": 3
+      }
+    },
+    "a06_orient_rubiks_cube": {
+      "task_id": "19",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "56eee38245ecc4da77bd2ec5bd53252681fd1883": {
+          "episodes": 147,
+          "dirty": 0
+        },
+        "a437610cbb5a2146ba50d5aee65b46fd03ead0fe": {
+          "episodes": 49,
+          "dirty": 0
+        },
+        "b913d5f7601b3ff61a69e3c885d523f86d087192": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "b195b070b8c357baa43de4e83ba152847d975ee5": {
+          "episodes": 2,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 200
+      }
+    },
+    "b320_slim_object_stable_handover": {
+      "task_id": "20",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "bee46caeececf9854739bff223a319e6e7ad5b6f": {
+          "episodes": 57,
+          "dirty": 0
+        },
+        "091fdd64e4f77b729cb29d4934c705c9207a2a36": {
+          "episodes": 32,
+          "dirty": 0
+        },
+        "bcdbcb24fe8a2d52952c0c23230b0de644dae8e8": {
+          "episodes": 17,
+          "dirty": 0
+        },
+        "cb8a75725cadacaf9a58fc9e2e99f3329b19236e": {
+          "episodes": 19,
+          "dirty": 0
+        },
+        "6a30437276aa5462f858034aec8ba2fc7f008bcb": {
+          "episodes": 12,
+          "dirty": 0
+        },
+        "c4e3314680004e4abec2d50737b57dccbcc59149": {
+          "episodes": 15,
+          "dirty": 0
+        },
+        "14164fbf0a4898753c63f23348fc6f0951581483": {
+          "episodes": 41,
+          "dirty": 0
+        },
+        "5839fbba9cdf963feff2fad170351da6daecdd66": {
+          "episodes": 4,
+          "dirty": 0
+        },
+        "732250fb9c2ba48a8593a04f45b76eee1e648d0e": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "7a1b8086cfa66fdceddeb5106ba1f15e69d82dda": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "b195b070b8c357baa43de4e83ba152847d975ee5": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 145,
+        "3": 55
+      }
+    },
+    "d03_bimanual_handoff_to_box": {
+      "task_id": "21",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "6cb623861b9869c3f40f498c5f85a3e158d7bcba": {
+          "episodes": 47,
+          "dirty": 0
+        },
+        "fdc21a67f1067a4407eec0a1c114ed888482b330": {
+          "episodes": 34,
+          "dirty": 0
+        },
+        "5b359fceb482e7ee7ad848a41b7db0495d2538c1": {
+          "episodes": 52,
+          "dirty": 0
+        },
+        "1519b9a0398d91bc3c6379d01ed77c60e58add45": {
+          "episodes": 46,
+          "dirty": 0
+        },
+        "b6c02c16536a8bba53f7fee2679bc1cf470735a4": {
+          "episodes": 17,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "b913d5f7601b3ff61a69e3c885d523f86d087192": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "00fd3685d689e587a1272cfffa3e55dcfc5cdc96": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "fa9c9275813163e745d215cf1da2e5e9627d5b98": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 200
+      }
+    },
+    "b320_as019_screwdriver_safe_orientation_handover": {
+      "task_id": "22",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "bee46caeececf9854739bff223a319e6e7ad5b6f": {
+          "episodes": 42,
+          "dirty": 0
+        },
+        "5f194b22b5a424700ee2ff5cb0f52968481fb3b8": {
+          "episodes": 98,
+          "dirty": 0
+        },
+        "2e5343c6cb7378be262fb89cfd637512f4c5deab": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "22bb0fa3bd0fe951b963a30505e11556656881a3": {
+          "episodes": 26,
+          "dirty": 0
+        },
+        "ff007b2f99b4c94eececb74627637a7d766be729": {
+          "episodes": 33,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 199,
+        "3": 1
+      }
+    },
+    "c06_bimanual_photograph": {
+      "task_id": "23",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "2e5343c6cb7378be262fb89cfd637512f4c5deab": {
+          "episodes": 126,
+          "dirty": 0
+        },
+        "b5b552fb8abfee3dfe18b02dce8477b43b2074f4": {
+          "episodes": 54,
+          "dirty": 0
+        },
+        "60839b134e9e5d64e2a4befb075f8a84de3f27b0": {
+          "episodes": 19,
+          "dirty": 0
+        },
+        "96894846dc27271cde99b6a9e4884f6eb3ae4c29": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 181,
+        "4": 19
+      }
+    },
+    "a03_ball_to_bowl": {
+      "task_id": "24",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "6a30cb17892df75eca285ebab20e3187edbd8047": {
+          "episodes": 16,
+          "dirty": 0
+        },
+        "1519b9a0398d91bc3c6379d01ed77c60e58add45": {
+          "episodes": 50,
+          "dirty": 0
+        },
+        "321b8db1f35e1efd01564d1f91a1b69f007010f6": {
+          "episodes": 106,
+          "dirty": 0
+        },
+        "fdc21a67f1067a4407eec0a1c114ed888482b330": {
+          "episodes": 7,
+          "dirty": 0
+        },
+        "25d36d5406c5d436ff2158d40aeffabe156c10e9": {
+          "episodes": 15,
+          "dirty": 0
+        },
+        "00fd3685d689e587a1272cfffa3e55dcfc5cdc96": {
+          "episodes": 6,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 200
+      }
+    },
+    "a02_object_to_tray": {
+      "task_id": "25",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "56eee38245ecc4da77bd2ec5bd53252681fd1883": {
+          "episodes": 77,
+          "dirty": 0
+        },
+        "a52873f7efe427f833d18fc83a5598cfa5220e02": {
+          "episodes": 37,
+          "dirty": 0
+        },
+        "6cb623861b9869c3f40f498c5f85a3e158d7bcba": {
+          "episodes": 44,
+          "dirty": 0
+        },
+        "00fd3685d689e587a1272cfffa3e55dcfc5cdc96": {
+          "episodes": 25,
+          "dirty": 0
+        },
+        "fe33f0fad6eb034a32925913b9bf023426b3fd71": {
+          "episodes": 14,
+          "dirty": 0
+        },
+        "1519b9a0398d91bc3c6379d01ed77c60e58add45": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "6164379b8f2555f3b95a951ca402263fd7dff1ad": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 200
+      }
+    },
+    "a01_fruit_to_bucket": {
+      "task_id": "26",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "321b8db1f35e1efd01564d1f91a1b69f007010f6": {
+          "episodes": 4,
+          "dirty": 0
+        },
+        "a437610cbb5a2146ba50d5aee65b46fd03ead0fe": {
+          "episodes": 141,
+          "dirty": 0
+        },
+        "6164379b8f2555f3b95a951ca402263fd7dff1ad": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "00fd3685d689e587a1272cfffa3e55dcfc5cdc96": {
+          "episodes": 52,
+          "dirty": 0
+        },
+        "29ed9b63160b74a58c035ac337c1d2e6354ce8e2": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 200
+      }
+    },
+    "ycb02_select_largest_fitting_ball": {
+      "task_id": "27",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "a437610cbb5a2146ba50d5aee65b46fd03ead0fe": {
+          "episodes": 191,
+          "dirty": 0
+        },
+        "6cb623861b9869c3f40f498c5f85a3e158d7bcba": {
+          "episodes": 8,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 200
+      }
+    },
+    "ycb06_single_step_table_setting": {
+      "task_id": "28",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "2ca5f1e43c1de8e333c7c885f8c36e31603f8c9e": {
+          "episodes": 40,
+          "dirty": 0
+        },
+        "2e5343c6cb7378be262fb89cfd637512f4c5deab": {
+          "episodes": 37,
+          "dirty": 0
+        },
+        "01cccbe8eacfa111d2da3161d9e0cb63d2252ad5": {
+          "episodes": 15,
+          "dirty": 0
+        },
+        "96894846dc27271cde99b6a9e4884f6eb3ae4c29": {
+          "episodes": 106,
+          "dirty": 0
+        },
+        "8ce8385993d4360380a31d0331aabfdb36ac4f51": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 40,
+        "3": 160
+      }
+    },
+    "ycb09_wine_glass_target_transfer": {
+      "task_id": "29",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "9cb4c26a5c624c8ba04e4bf06453462d27150d4d": {
+          "episodes": 31,
+          "dirty": 0
+        },
+        "ff007b2f99b4c94eececb74627637a7d766be729": {
+          "episodes": 156,
+          "dirty": 38
+        },
+        "8ce8385993d4360380a31d0331aabfdb36ac4f51": {
+          "episodes": 11,
+          "dirty": 0
+        },
+        "96894846dc27271cde99b6a9e4884f6eb3ae4c29": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "0bcee95e79a050c471bcfef330c59fd94c451962": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 44,
+        "4": 156
+      }
+    },
+    "b320_synchronized_salt_pepper_placement": {
+      "task_id": "30",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "0c7d4a88a719122ae6e23a40368757ae25496b7e": {
+          "episodes": 124,
+          "dirty": 0
+        },
+        "00fd3685d689e587a1272cfffa3e55dcfc5cdc96": {
+          "episodes": 40,
+          "dirty": 0
+        },
+        "55a5d4cb4d1d196ed7d0f4ddccb5ab0b2ada93fe": {
+          "episodes": 18,
+          "dirty": 0
+        },
+        "b6c02c16536a8bba53f7fee2679bc1cf470735a4": {
+          "episodes": 16,
+          "dirty": 0
+        },
+        "b913d5f7601b3ff61a69e3c885d523f86d087192": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "321b8db1f35e1efd01564d1f91a1b69f007010f6": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 200
+      }
+    },
+    "d09_prepare_coffee": {
+      "task_id": "31",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "7bb6a804cc9c5c4420d30a2b075707a209995dba": {
+          "episodes": 95,
+          "dirty": 0
+        },
+        "738b924e60599ebf77bd44a6b612e00e6ec59fbb": {
+          "episodes": 72,
+          "dirty": 0
+        },
+        "e2efac43542c0f51ed596b0619922707980642bd": {
+          "episodes": 30,
+          "dirty": 0
+        },
+        "9da8c5d43e14a342b21c3de590a1057f7e2dfa69": {
+          "episodes": 2,
+          "dirty": 0
+        },
+        "32dabd3d4fffc50ec09afd4a2dca32bc16fbbc0b": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 200
+      }
+    },
+    "b320_sponge_stabilized_soap_dispense": {
+      "task_id": "32",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "4a642c18583fa323e0fb532480997d78bf04abd9": {
+          "episodes": 170,
+          "dirty": 0
+        },
+        "96894846dc27271cde99b6a9e4884f6eb3ae4c29": {
+          "episodes": 27,
+          "dirty": 0
+        },
+        "2da6af79fd2b8e5a564eb220fe5be7c6caba0b1c": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "9eca8d30978f02f2bca6692e37a11ab8c44c70c3": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 200
+      }
+    },
+    "ycb10_marker_finger_gait": {
+      "task_id": "33",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "e688eaa8e92389aa3b5374964b0189f819d101d1": {
+          "episodes": 82,
+          "dirty": 2
+        },
+        "9eca8d30978f02f2bca6692e37a11ab8c44c70c3": {
+          "episodes": 19,
+          "dirty": 0
+        },
+        "56693f2c3c3f50955e2972923614839c3a2acb2d": {
+          "episodes": 48,
+          "dirty": 0
+        },
+        "3f67bb2744eb006c17126681a38baa8b1167f3a7": {
+          "episodes": 3,
+          "dirty": 3
+        },
+        "3df4af29d38340d1c80a1a113d817fd480e7122d": {
+          "episodes": 30,
+          "dirty": 0
+        },
+        "9eeb8e825f10cab40631eab6df9a83a4bc0b4a7a": {
+          "episodes": 1,
+          "dirty": 1
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 8,
+          "dirty": 0
+        },
+        "c4e3314680004e4abec2d50737b57dccbcc59149": {
+          "episodes": 5,
+          "dirty": 0
+        },
+        "2da6af79fd2b8e5a564eb220fe5be7c6caba0b1c": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "96894846dc27271cde99b6a9e4884f6eb3ae4c29": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "18b9cbd7d30ac3ece3d27eb07e87fc312ab91e28": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "decdc1ca50013dcab19dbe62a4200e5aed5ad43c": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 140,
+        "3": 60
+      }
+    },
+    "ycb01_roll_ball_through_gate": {
+      "task_id": "34",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "9fe39bfda361cb1d3ccc352234df92a07dfabd05": {
+          "episodes": 51,
+          "dirty": 0
+        },
+        "bd6b1be5d08b86b699c62a3f30afc81a2d328912": {
+          "episodes": 12,
+          "dirty": 0
+        },
+        "0c7d4a88a719122ae6e23a40368757ae25496b7e": {
+          "episodes": 13,
+          "dirty": 0
+        },
+        "be67c7c2aaf4047fd889713fa0d536c00747421b": {
+          "episodes": 22,
+          "dirty": 0
+        },
+        "e175dcf79680a39e78df977d1f105ef5a2b4fe0d": {
+          "episodes": 32,
+          "dirty": 0
+        },
+        "55a5d4cb4d1d196ed7d0f4ddccb5ab0b2ada93fe": {
+          "episodes": 38,
+          "dirty": 0
+        },
+        "b6c02c16536a8bba53f7fee2679bc1cf470735a4": {
+          "episodes": 31,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 200
+      }
+    },
+    "ycb03_airplane_propeller_spin": {
+      "task_id": "35",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "e688eaa8e92389aa3b5374964b0189f819d101d1": {
+          "episodes": 126,
+          "dirty": 37
+        },
+        "56693f2c3c3f50955e2972923614839c3a2acb2d": {
+          "episodes": 9,
+          "dirty": 0
+        },
+        "9eca8d30978f02f2bca6692e37a11ab8c44c70c3": {
+          "episodes": 23,
+          "dirty": 0
+        },
+        "3f67bb2744eb006c17126681a38baa8b1167f3a7": {
+          "episodes": 35,
+          "dirty": 35
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "9eeb8e825f10cab40631eab6df9a83a4bc0b4a7a": {
+          "episodes": 5,
+          "dirty": 5
+        },
+        "18b9cbd7d30ac3ece3d27eb07e87fc312ab91e28": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 175,
+        "3": 25
+      }
+    },
+    "c02_spoon_marbles": {
+      "task_id": "36",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "9da8c5d43e14a342b21c3de590a1057f7e2dfa69": {
+          "episodes": 72,
+          "dirty": 0
+        },
+        "7bb6a804cc9c5c4420d30a2b075707a209995dba": {
+          "episodes": 74,
+          "dirty": 0
+        },
+        "b77de722caf1b965368493c303cc02a2514ec7fa": {
+          "episodes": 21,
+          "dirty": 0
+        },
+        "ddf440294d0dd6a0fa87778708cb06a5b44c6b2c": {
+          "episodes": 2,
+          "dirty": 2
+        },
+        "e2efac43542c0f51ed596b0619922707980642bd": {
+          "episodes": 6,
+          "dirty": 0
+        },
+        "9fe39bfda361cb1d3ccc352234df92a07dfabd05": {
+          "episodes": 2,
+          "dirty": 0
+        },
+        "d66e8c8a2fff248dcb0b8223056b2a0a2ec4ac71": {
+          "episodes": 3,
+          "dirty": 0
+        },
+        "3df4af29d38340d1c80a1a113d817fd480e7122d": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "4a6a4b18f163677115cb8b27d2d0904172b3a2b2": {
+          "episodes": 5,
+          "dirty": 0
+        },
+        "6a30cb17892df75eca285ebab20e3187edbd8047": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "6766e6184216da678e27884087d1e15fd1970d75": {
+          "episodes": 3,
+          "dirty": 0
+        },
+        "d598e638d4c63ef1d121c9e8c76a3d6c581446ee": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "e688eaa8e92389aa3b5374964b0189f819d101d1": {
+          "episodes": 5,
+          "dirty": 5
+        },
+        "1b43d002f13aacc147172f1e66dd5148216f3eb9": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "b6c02c16536a8bba53f7fee2679bc1cf470735a4": {
+          "episodes": 2,
+          "dirty": 0
+        },
+        "593538c3e62dab544f6904204d5c9babe2ed0bb6": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 194,
+        "3": 6
+      }
+    },
+    "b320_hs005_sink_bottle_stabilized_scrub": {
+      "task_id": "37",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "7bb6a804cc9c5c4420d30a2b075707a209995dba": {
+          "episodes": 200,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 200
+      }
+    },
+    "b320_synchronized_dual_knob_setting_2": {
+      "task_id": "38",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "60839b134e9e5d64e2a4befb075f8a84de3f27b0": {
+          "episodes": 111,
+          "dirty": 0
+        },
+        "b77de722caf1b965368493c303cc02a2514ec7fa": {
+          "episodes": 86,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "d598e638d4c63ef1d121c9e8c76a3d6c581446ee": {
+          "episodes": 2,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 199,
+        "3": 1
+      }
+    },
+    "ycb07_timer_program_start": {
+      "task_id": "39",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "60839b134e9e5d64e2a4befb075f8a84de3f27b0": {
+          "episodes": 198,
+          "dirty": 0
+        },
+        "b6b24ac5465b48bd5089271f135d4d6d01449bca": {
+          "episodes": 2,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 200
+      }
+    },
+    "b320_as013_utility_knife_body_stabilized_blade_slide": {
+      "task_id": "40",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "e688eaa8e92389aa3b5374964b0189f819d101d1": {
+          "episodes": 193,
+          "dirty": 44
+        },
+        "c4e3314680004e4abec2d50737b57dccbcc59149": {
+          "episodes": 5,
+          "dirty": 0
+        },
+        "2e5343c6cb7378be262fb89cfd637512f4c5deab": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 198,
+        "3": 2
+      }
+    },
+    "ycb04_cups_denest_order": {
+      "task_id": "41",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "2e5343c6cb7378be262fb89cfd637512f4c5deab": {
+          "episodes": 186,
+          "dirty": 0
+        },
+        "bee46caeececf9854739bff223a319e6e7ad5b6f": {
+          "episodes": 13,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 187,
+        "4": 13
+      }
+    },
+    "d06_sort_clutter_to_baskets": {
+      "task_id": "42",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "01cccbe8eacfa111d2da3161d9e0cb63d2252ad5": {
+          "episodes": 19,
+          "dirty": 0
+        },
+        "94739631cce50fff48beace4d9190aa70e4b3505": {
+          "episodes": 60,
+          "dirty": 0
+        },
+        "60839b134e9e5d64e2a4befb075f8a84de3f27b0": {
+          "episodes": 113,
+          "dirty": 0
+        },
+        "c4beb189d3e0e7110100936604ee7123b763da56": {
+          "episodes": 7,
+          "dirty": 0
+        },
+        "cf48652726404ceda93ee4378cad91d622ae6971": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 80,
+        "4": 120
+      }
+    },
+    "d05_scissors_three_cuts": {
+      "task_id": "43",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "321b8db1f35e1efd01564d1f91a1b69f007010f6": {
+          "episodes": 3,
+          "dirty": 0
+        },
+        "3df4af29d38340d1c80a1a113d817fd480e7122d": {
+          "episodes": 88,
+          "dirty": 0
+        },
+        "0c7d4a88a719122ae6e23a40368757ae25496b7e": {
+          "episodes": 8,
+          "dirty": 0
+        },
+        "9fe39bfda361cb1d3ccc352234df92a07dfabd05": {
+          "episodes": 27,
+          "dirty": 0
+        },
+        "00fd3685d689e587a1272cfffa3e55dcfc5cdc96": {
+          "episodes": 2,
+          "dirty": 0
+        },
+        "fa9c9275813163e745d215cf1da2e5e9627d5b98": {
+          "episodes": 33,
+          "dirty": 0
+        },
+        "b6c02c16536a8bba53f7fee2679bc1cf470735a4": {
+          "episodes": 36,
+          "dirty": 0
+        },
+        "2820795ca37a1a0cedf90b9ca988d8c843db12b6": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "29ed9b63160b74a58c035ac337c1d2e6354ce8e2": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 200
+      }
+    },
+    "b04_block_stacking": {
+      "task_id": "44",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "2e5343c6cb7378be262fb89cfd637512f4c5deab": {
+          "episodes": 181,
+          "dirty": 0
+        },
+        "5f194b22b5a424700ee2ff5cb0f52968481fb3b8": {
+          "episodes": 18,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 182,
+        "4": 18
+      }
+    },
+    "b320_dutch_oven_stabilized_stirring": {
+      "task_id": "45",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "6bd62afc304c33cd300f6e45e5accde87fff1aec": {
+          "episodes": 64,
+          "dirty": 0
+        },
+        "913422cef8c9923f6647907eb1091186eea3d4e1": {
+          "episodes": 27,
+          "dirty": 0
+        },
+        "b84d36f27e1727ccce370c78cef7433b741032b0": {
+          "episodes": 106,
+          "dirty": 0
+        },
+        "8aae2f4dbefb6b882e7d02922c3de0fdbcad3a94": {
+          "episodes": 2,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 66,
+        "3": 134
+      }
+    },
+    "bench320_fu006_hold_drawer_store_charger": {
+      "task_id": "46",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "77a5a8b43729144f7ae06ef23b0a397e5fb0f1f0": {
+          "episodes": 190,
+          "dirty": 0
+        },
+        "2e5343c6cb7378be262fb89cfd637512f4c5deab": {
+          "episodes": 9,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "3": 200
+      }
+    },
+    "ycb05_drill_point_and_trigger": {
+      "task_id": "47",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "ce8c388d674ab738cc7d63a86537c3b85ee9575c": {
+          "episodes": 186,
+          "dirty": 126
+        },
+        "ac226d98c84ad81e720ce47ac16d859d38fdbf3b": {
+          "episodes": 3,
+          "dirty": 0
+        },
+        "ad0220025b484ae7f50c8bcb24d3dea35cbae778": {
+          "episodes": 3,
+          "dirty": 0
+        },
+        "5f194b22b5a424700ee2ff5cb0f52968481fb3b8": {
+          "episodes": 6,
+          "dirty": 0
+        },
+        "cd5793b1870793c530abb799a519d774967cc7a5": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "4e679908b6cc21561893908a6ee6fc511b9ebd89": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 199,
+        "3": 1
+      }
+    },
+    "p001_bimanual_folding_fan_target_angle": {
+      "task_id": "48",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "e688eaa8e92389aa3b5374964b0189f819d101d1": {
+          "episodes": 132,
+          "dirty": 48
+        },
+        "59f193830d487f3a89c6278dcf693c6788d08873": {
+          "episodes": 56,
+          "dirty": 0
+        },
+        "e2efac43542c0f51ed596b0619922707980642bd": {
+          "episodes": 4,
+          "dirty": 0
+        },
+        "9da8c5d43e14a342b21c3de590a1057f7e2dfa69": {
+          "episodes": 6,
+          "dirty": 0
+        },
+        "7bb6a804cc9c5c4420d30a2b075707a209995dba": {
+          "episodes": 2,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 200
+      }
+    },
+    "g10_folding_ruler_bimanual_unfold": {
+      "task_id": "49",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "ad0220025b484ae7f50c8bcb24d3dea35cbae778": {
+          "episodes": 2,
+          "dirty": 0
+        },
+        "ce8c388d674ab738cc7d63a86537c3b85ee9575c": {
+          "episodes": 198,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 200
+      }
+    },
+    "c04_water_plant": {
+      "task_id": "50",
+      "dataset_generation": "nvidia_newton_v1",
+      "revisions": {
+        "bee46caeececf9854739bff223a319e6e7ad5b6f": {
+          "episodes": 75,
+          "dirty": 0
+        },
+        "96894846dc27271cde99b6a9e4884f6eb3ae4c29": {
+          "episodes": 121,
+          "dirty": 0
+        },
+        "2bdbc62bcdea39c00a8e033f0a868d40d3dd71cc": {
+          "episodes": 2,
+          "dirty": 0
+        },
+        "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": {
+          "episodes": 1,
+          "dirty": 0
+        },
+        "b77de722caf1b965368493c303cc02a2514ec7fa": {
+          "episodes": 1,
+          "dirty": 0
+        }
+      },
+      "schemas": {
+        "4": 76,
+        "3": 124
+      }
+    }
+  },
+  "revisions": {
+    "00fd3685d689e587a1272cfffa3e55dcfc5cdc96": [
+      "a01_fruit_to_bucket",
+      "a02_object_to_tray",
+      "a03_ball_to_bowl",
+      "b320_synchronized_salt_pepper_placement",
+      "d03_bimanual_handoff_to_box",
+      "d05_scissors_three_cuts"
+    ],
+    "01cccbe8eacfa111d2da3161d9e0cb63d2252ad5": [
+      "d06_sort_clutter_to_baskets",
+      "ycb06_single_step_table_setting"
+    ],
+    "091fdd64e4f77b729cb29d4934c705c9207a2a36": [
+      "b320_slim_object_stable_handover",
+      "g02_repair_close_device"
+    ],
+    "0bcee95e79a050c471bcfef330c59fd94c451962": [
+      "ycb09_wine_glass_target_transfer"
+    ],
+    "0c7d4a88a719122ae6e23a40368757ae25496b7e": [
+      "b320_synchronized_salt_pepper_placement",
+      "d05_scissors_three_cuts",
+      "ycb01_roll_ball_through_gate"
+    ],
+    "14164fbf0a4898753c63f23348fc6f0951581483": [
+      "b320_slim_object_stable_handover"
+    ],
+    "1519b9a0398d91bc3c6379d01ed77c60e58add45": [
+      "a02_object_to_tray",
+      "a03_ball_to_bowl",
+      "b01_pitcher_lid",
+      "b05_clear_box_lid",
+      "d03_bimanual_handoff_to_box"
+    ],
+    "17ba0f9e21f5f543b8742d4757fad688e4d4b979": [
+      "b03_peg_in_socket"
+    ],
+    "18b9cbd7d30ac3ece3d27eb07e87fc312ab91e28": [
+      "ycb03_airplane_propeller_spin",
+      "ycb10_marker_finger_gait"
+    ],
+    "1b43d002f13aacc147172f1e66dd5148216f3eb9": [
+      "c02_spoon_marbles",
+      "ycb08_spatula_flip_sponge"
+    ],
+    "22bb0fa3bd0fe951b963a30505e11556656881a3": [
+      "b03_peg_in_socket",
+      "b320_as019_screwdriver_safe_orientation_handover"
+    ],
+    "25d36d5406c5d436ff2158d40aeffabe156c10e9": [
+      "a03_ball_to_bowl"
+    ],
+    "267c4f934268138206d6622bcebfdd5b33d918cb": [
+      "bench320_fu015_laptop_base_stabilized_open"
+    ],
+    "2820795ca37a1a0cedf90b9ca988d8c843db12b6": [
+      "d05_scissors_three_cuts"
+    ],
+    "29ed9b63160b74a58c035ac337c1d2e6354ce8e2": [
+      "a01_fruit_to_bucket",
+      "d05_scissors_three_cuts"
+    ],
+    "2bdbc62bcdea39c00a8e033f0a868d40d3dd71cc": [
+      "c04_water_plant"
+    ],
+    "2ca5f1e43c1de8e333c7c885f8c36e31603f8c9e": [
+      "ycb06_single_step_table_setting"
+    ],
+    "2da6af79fd2b8e5a564eb220fe5be7c6caba0b1c": [
+      "b320_sponge_stabilized_soap_dispense",
+      "bench320_fu015_laptop_base_stabilized_open",
+      "ycb10_marker_finger_gait"
+    ],
+    "2e5343c6cb7378be262fb89cfd637512f4c5deab": [
+      "b04_block_stacking",
+      "b05_clear_box_lid",
+      "b320_as013_utility_knife_body_stabilized_blade_slide",
+      "b320_as019_screwdriver_safe_orientation_handover",
+      "b320_cup_stabilized_faucet_open",
+      "bench320_fu006_hold_drawer_store_charger",
+      "c01_hammer_nail",
+      "c06_bimanual_photograph",
+      "d02_bimanual_microwave_cook",
+      "g02_repair_close_device",
+      "ycb04_cups_denest_order",
+      "ycb06_single_step_table_setting"
+    ],
+    "321b8db1f35e1efd01564d1f91a1b69f007010f6": [
+      "a01_fruit_to_bucket",
+      "a03_ball_to_bowl",
+      "b320_synchronized_salt_pepper_placement",
+      "d05_scissors_three_cuts"
+    ],
+    "32dabd3d4fffc50ec09afd4a2dca32bc16fbbc0b": [
+      "d09_prepare_coffee"
+    ],
+    "3df4af29d38340d1c80a1a113d817fd480e7122d": [
+      "b320_dual_drawer_synchronized_open",
+      "c01_hammer_nail",
+      "c02_spoon_marbles",
+      "d05_scissors_three_cuts",
+      "ycb10_marker_finger_gait"
+    ],
+    "3f67bb2744eb006c17126681a38baa8b1167f3a7": [
+      "b05_clear_box_lid",
+      "ycb03_airplane_propeller_spin",
+      "ycb08_spatula_flip_sponge",
+      "ycb10_marker_finger_gait"
+    ],
+    "4a3c2bafa61718511a03f35dbd1f5f80bd276039": [
+      "c10_two_stage_charging"
+    ],
+    "4a642c18583fa323e0fb532480997d78bf04abd9": [
+      "b05_clear_box_lid",
+      "b320_sponge_stabilized_soap_dispense",
+      "b320_two_block_midair_face_mating"
+    ],
+    "4a6a4b18f163677115cb8b27d2d0904172b3a2b2": [
+      "c02_spoon_marbles",
+      "c10_two_stage_charging"
+    ],
+    "4e679908b6cc21561893908a6ee6fc511b9ebd89": [
+      "ycb05_drill_point_and_trigger"
+    ],
+    "4ff4cad750cd12a47cf17603442de14b4ae57e94": [
+      "d02_bimanual_microwave_cook"
+    ],
+    "531716c6f3fd32d92d362991892d1428941ec51f": [
+      "bench320_fu015_laptop_base_stabilized_open"
+    ],
+    "55a5d4cb4d1d196ed7d0f4ddccb5ab0b2ada93fe": [
+      "b01_pitcher_lid",
+      "b05_clear_box_lid",
+      "b320_synchronized_salt_pepper_placement",
+      "ycb01_roll_ball_through_gate"
+    ],
+    "56693f2c3c3f50955e2972923614839c3a2acb2d": [
+      "b05_clear_box_lid",
+      "ycb03_airplane_propeller_spin",
+      "ycb10_marker_finger_gait"
+    ],
+    "56eee38245ecc4da77bd2ec5bd53252681fd1883": [
+      "a02_object_to_tray",
+      "a06_orient_rubiks_cube",
+      "c05_move_mouse_click"
+    ],
+    "57440252356dfc160825902df4cfa263a515a3cb": [
+      "b05_clear_box_lid"
+    ],
+    "57fd45e00d67e97b67634a074561ad389e3e1841": [
+      "b320_cup_stabilized_faucet_open"
+    ],
+    "5839fbba9cdf963feff2fad170351da6daecdd66": [
+      "b320_slim_object_stable_handover"
+    ],
+    "593538c3e62dab544f6904204d5c9babe2ed0bb6": [
+      "c02_spoon_marbles"
+    ],
+    "59d888e138f05b032a68ddf5279d1106b08615a0": [
+      "b03_peg_in_socket"
+    ],
+    "59f193830d487f3a89c6278dcf693c6788d08873": [
+      "p001_bimanual_folding_fan_target_angle"
+    ],
+    "5b359fceb482e7ee7ad848a41b7db0495d2538c1": [
+      "b01_pitcher_lid",
+      "bench320_bc012_dual_can_synchronized_bin_load",
+      "c01_hammer_nail",
+      "c12_push_blocks_to_line",
+      "d03_bimanual_handoff_to_box"
+    ],
+    "5cb2d49945754606ed32219f7f5c78f83cb0abad": [
+      "c10_two_stage_charging"
+    ],
+    "5f194b22b5a424700ee2ff5cb0f52968481fb3b8": [
+      "b04_block_stacking",
+      "b320_as019_screwdriver_safe_orientation_handover",
+      "ycb05_drill_point_and_trigger"
+    ],
+    "5f5575e560d8738dbfaa2ab7f40ae284793e5219": [
+      "c10_two_stage_charging"
+    ],
+    "60839b134e9e5d64e2a4befb075f8a84de3f27b0": [
+      "b320_synchronized_dual_knob_setting_2",
+      "c06_bimanual_photograph",
+      "d06_sort_clutter_to_baskets",
+      "g02_repair_close_device",
+      "ycb07_timer_program_start"
+    ],
+    "60b0f1385e268df2abb73958ca56163dac9e8065": [
+      "c10_two_stage_charging"
+    ],
+    "6164379b8f2555f3b95a951ca402263fd7dff1ad": [
+      "a01_fruit_to_bucket",
+      "a02_object_to_tray",
+      "b320_dual_drawer_synchronized_open",
+      "bench320_fu015_laptop_base_stabilized_open"
+    ],
+    "6766e6184216da678e27884087d1e15fd1970d75": [
+      "b320_cup_stabilized_faucet_open",
+      "c02_spoon_marbles"
+    ],
+    "68a0684824dae4af94c761a9a8566b9a3f3ac1c1": [
+      "a01_fruit_to_bucket",
+      "a02_object_to_tray",
+      "a06_orient_rubiks_cube",
+      "b01_pitcher_lid",
+      "b04_block_stacking",
+      "b05_clear_box_lid",
+      "b320_as013_utility_knife_body_stabilized_blade_slide",
+      "b320_dual_drawer_synchronized_open",
+      "b320_dutch_oven_stabilized_stirring",
+      "b320_low_compression_carton_carry",
+      "b320_sponge_stabilized_soap_dispense",
+      "b320_synchronized_dual_knob_setting_2",
+      "b320_two_block_midair_face_mating",
+      "bench320_bc012_dual_can_synchronized_bin_load",
+      "bench320_fu006_hold_drawer_store_charger",
+      "bench320_fu015_laptop_base_stabilized_open",
+      "c01_hammer_nail",
+      "c04_water_plant",
+      "c05_move_mouse_click",
+      "c12_push_blocks_to_line",
+      "d02_bimanual_microwave_cook",
+      "d03_bimanual_handoff_to_box",
+      "d05_scissors_three_cuts",
+      "ycb01_roll_ball_through_gate",
+      "ycb02_select_largest_fitting_ball",
+      "ycb03_airplane_propeller_spin",
+      "ycb04_cups_denest_order",
+      "ycb06_single_step_table_setting",
+      "ycb10_marker_finger_gait"
+    ],
+    "6a30437276aa5462f858034aec8ba2fc7f008bcb": [
+      "b320_slim_object_stable_handover"
+    ],
+    "6a30cb17892df75eca285ebab20e3187edbd8047": [
+      "a03_ball_to_bowl",
+      "c02_spoon_marbles"
+    ],
+    "6bd62afc304c33cd300f6e45e5accde87fff1aec": [
+      "b320_dutch_oven_stabilized_stirring",
+      "bench320_fu015_laptop_base_stabilized_open",
+      "g08_micropipette_box_stabilized_lid_open"
+    ],
+    "6cb623861b9869c3f40f498c5f85a3e158d7bcba": [
+      "a02_object_to_tray",
+      "b05_clear_box_lid",
+      "d03_bimanual_handoff_to_box",
+      "ycb02_select_largest_fitting_ball"
+    ],
+    "732250fb9c2ba48a8593a04f45b76eee1e648d0e": [
+      "b320_slim_object_stable_handover"
+    ],
+    "738b924e60599ebf77bd44a6b612e00e6ec59fbb": [
+      "d09_prepare_coffee",
+      "ycb08_spatula_flip_sponge"
+    ],
+    "762598da71bf44ea2a3c3b2079db704b6b33abed": [
+      "b05_clear_box_lid"
+    ],
+    "77a5a8b43729144f7ae06ef23b0a397e5fb0f1f0": [
+      "bench320_fu006_hold_drawer_store_charger"
+    ],
+    "7a1b8086cfa66fdceddeb5106ba1f15e69d82dda": [
+      "b01_pitcher_lid",
+      "b320_slim_object_stable_handover"
+    ],
+    "7b27d1c40dd4b7854820dd073b0f9d401ebdf726": [
+      "b05_clear_box_lid"
+    ],
+    "7bb6a804cc9c5c4420d30a2b075707a209995dba": [
+      "b320_hs005_sink_bottle_stabilized_scrub",
+      "c02_spoon_marbles",
+      "c10_two_stage_charging",
+      "d09_prepare_coffee",
+      "p001_bimanual_folding_fan_target_angle",
+      "ycb08_spatula_flip_sponge"
+    ],
+    "814f5ab8b87f07ab9d6a4357dd70c3ac903d1140": [
+      "b320_cup_stabilized_faucet_open"
+    ],
+    "8328e1946937766288f2cfdcfea96a8ee1352911": [
+      "c01_hammer_nail"
+    ],
+    "83f0690e78ab51036ab4d3d5436f607d4dcb9cae": [
+      "b03_peg_in_socket"
+    ],
+    "855780ae8d53245a7ff24a5aec740893689d5c14": [
+      "ycb08_spatula_flip_sponge"
+    ],
+    "8589006851123b472458bae4f46c4c57f9d23864": [
+      "ycb08_spatula_flip_sponge"
+    ],
+    "8aae2f4dbefb6b882e7d02922c3de0fdbcad3a94": [
+      "b320_dutch_oven_stabilized_stirring",
+      "g08_micropipette_box_stabilized_lid_open"
+    ],
+    "8ce8385993d4360380a31d0331aabfdb36ac4f51": [
+      "b01_pitcher_lid",
+      "ycb06_single_step_table_setting",
+      "ycb09_wine_glass_target_transfer"
+    ],
+    "913422cef8c9923f6647907eb1091186eea3d4e1": [
+      "b320_dutch_oven_stabilized_stirring"
+    ],
+    "94739631cce50fff48beace4d9190aa70e4b3505": [
+      "d06_sort_clutter_to_baskets"
+    ],
+    "96894846dc27271cde99b6a9e4884f6eb3ae4c29": [
+      "b320_dual_drawer_synchronized_open",
+      "b320_sponge_stabilized_soap_dispense",
+      "c01_hammer_nail",
+      "c04_water_plant",
+      "c06_bimanual_photograph",
+      "c12_push_blocks_to_line",
+      "g02_repair_close_device",
+      "ycb06_single_step_table_setting",
+      "ycb08_spatula_flip_sponge",
+      "ycb09_wine_glass_target_transfer",
+      "ycb10_marker_finger_gait"
+    ],
+    "9cb4c26a5c624c8ba04e4bf06453462d27150d4d": [
+      "ycb09_wine_glass_target_transfer"
+    ],
+    "9da8c5d43e14a342b21c3de590a1057f7e2dfa69": [
+      "c02_spoon_marbles",
+      "c10_two_stage_charging",
+      "d09_prepare_coffee",
+      "p001_bimanual_folding_fan_target_angle"
+    ],
+    "9eca8d30978f02f2bca6692e37a11ab8c44c70c3": [
+      "b320_dual_drawer_synchronized_open",
+      "b320_sponge_stabilized_soap_dispense",
+      "b320_two_block_midair_face_mating",
+      "ycb03_airplane_propeller_spin",
+      "ycb10_marker_finger_gait"
+    ],
+    "9eeb8e825f10cab40631eab6df9a83a4bc0b4a7a": [
+      "ycb03_airplane_propeller_spin",
+      "ycb10_marker_finger_gait"
+    ],
+    "9fe39bfda361cb1d3ccc352234df92a07dfabd05": [
+      "c02_spoon_marbles",
+      "d05_scissors_three_cuts",
+      "ycb01_roll_ball_through_gate"
+    ],
+    "a437610cbb5a2146ba50d5aee65b46fd03ead0fe": [
+      "a01_fruit_to_bucket",
+      "a06_orient_rubiks_cube",
+      "b320_low_compression_carton_carry",
+      "b320_two_block_midair_face_mating",
+      "bench320_bc012_dual_can_synchronized_bin_load",
+      "ycb02_select_largest_fitting_ball"
+    ],
+    "a52873f7efe427f833d18fc83a5598cfa5220e02": [
+      "a02_object_to_tray",
+      "b320_low_compression_carton_carry"
+    ],
+    "a62102238f2e5199f1d71286ed96bfb4b84418be": [
+      "c10_two_stage_charging"
+    ],
+    "a668e09050b67dabb6afdd6e16209bb64d71d52e": [
+      "d02_bimanual_microwave_cook"
+    ],
+    "a9ede08f2c310f58a32b1f19a3a26dc0e31b56bd": [
+      "c10_two_stage_charging"
+    ],
+    "aa04b1d7a0098f668d485af1d3acd4250df2707a": [
+      "d02_bimanual_microwave_cook"
+    ],
+    "aab6970defab20cb00333365bbb8ce165d7f647a": [
+      "c12_push_blocks_to_line"
+    ],
+    "ab73174c81ef961a4268c98ffd73003ae0e964fb": [
+      "b01_pitcher_lid"
+    ],
+    "ac226d98c84ad81e720ce47ac16d859d38fdbf3b": [
+      "ycb05_drill_point_and_trigger"
+    ],
+    "ad0220025b484ae7f50c8bcb24d3dea35cbae778": [
+      "c10_two_stage_charging",
+      "g10_folding_ruler_bimanual_unfold",
+      "ycb05_drill_point_and_trigger"
+    ],
+    "b195b070b8c357baa43de4e83ba152847d975ee5": [
+      "a06_orient_rubiks_cube",
+      "b01_pitcher_lid",
+      "b05_clear_box_lid",
+      "b320_slim_object_stable_handover",
+      "bench320_bc012_dual_can_synchronized_bin_load",
+      "c01_hammer_nail"
+    ],
+    "b5b552fb8abfee3dfe18b02dce8477b43b2074f4": [
+      "c06_bimanual_photograph"
+    ],
+    "b6b24ac5465b48bd5089271f135d4d6d01449bca": [
+      "ycb07_timer_program_start"
+    ],
+    "b6c02c16536a8bba53f7fee2679bc1cf470735a4": [
+      "b01_pitcher_lid",
+      "b05_clear_box_lid",
+      "b320_synchronized_salt_pepper_placement",
+      "c01_hammer_nail",
+      "c02_spoon_marbles",
+      "c05_move_mouse_click",
+      "c12_push_blocks_to_line",
+      "d03_bimanual_handoff_to_box",
+      "d05_scissors_three_cuts",
+      "ycb01_roll_ball_through_gate"
+    ],
+    "b77de722caf1b965368493c303cc02a2514ec7fa": [
+      "b320_synchronized_dual_knob_setting_2",
+      "c02_spoon_marbles",
+      "c04_water_plant",
+      "g02_repair_close_device",
+      "g08_micropipette_box_stabilized_lid_open"
+    ],
+    "b84d36f27e1727ccce370c78cef7433b741032b0": [
+      "b320_dutch_oven_stabilized_stirring"
+    ],
+    "b913d5f7601b3ff61a69e3c885d523f86d087192": [
+      "a06_orient_rubiks_cube",
+      "b01_pitcher_lid",
+      "b05_clear_box_lid",
+      "b320_synchronized_salt_pepper_placement",
+      "b320_two_block_midair_face_mating",
+      "bench320_bc012_dual_can_synchronized_bin_load",
+      "c01_hammer_nail",
+      "c12_push_blocks_to_line",
+      "d03_bimanual_handoff_to_box"
+    ],
+    "bcdbcb24fe8a2d52952c0c23230b0de644dae8e8": [
+      "b320_slim_object_stable_handover"
+    ],
+    "bd6b1be5d08b86b699c62a3f30afc81a2d328912": [
+      "ycb01_roll_ball_through_gate"
+    ],
+    "be67c7c2aaf4047fd889713fa0d536c00747421b": [
+      "ycb01_roll_ball_through_gate"
+    ],
+    "bee46caeececf9854739bff223a319e6e7ad5b6f": [
+      "b03_peg_in_socket",
+      "b05_clear_box_lid",
+      "b320_as019_screwdriver_safe_orientation_handover",
+      "b320_slim_object_stable_handover",
+      "c04_water_plant",
+      "c10_two_stage_charging",
+      "c12_push_blocks_to_line",
+      "g02_repair_close_device",
+      "ycb04_cups_denest_order"
+    ],
+    "c490d40e994b7b51445d5aafc766766f431e3960": [
+      "b05_clear_box_lid",
+      "bench320_bc012_dual_can_synchronized_bin_load"
+    ],
+    "c4beb189d3e0e7110100936604ee7123b763da56": [
+      "d06_sort_clutter_to_baskets"
+    ],
+    "c4e3314680004e4abec2d50737b57dccbcc59149": [
+      "b03_peg_in_socket",
+      "b05_clear_box_lid",
+      "b320_as013_utility_knife_body_stabilized_blade_slide",
+      "b320_slim_object_stable_handover",
+      "c12_push_blocks_to_line",
+      "ycb10_marker_finger_gait"
+    ],
+    "cb8a75725cadacaf9a58fc9e2e99f3329b19236e": [
+      "b320_slim_object_stable_handover"
+    ],
+    "cd5793b1870793c530abb799a519d774967cc7a5": [
+      "ycb05_drill_point_and_trigger"
+    ],
+    "ce8bb11ff6a3ed897c36290dcbf37c843cc76197": [
+      "c10_two_stage_charging"
+    ],
+    "ce8c388d674ab738cc7d63a86537c3b85ee9575c": [
+      "b320_cup_stabilized_faucet_open",
+      "bench320_fu015_laptop_base_stabilized_open",
+      "g10_folding_ruler_bimanual_unfold",
+      "ycb05_drill_point_and_trigger"
+    ],
+    "cf48652726404ceda93ee4378cad91d622ae6971": [
+      "d06_sort_clutter_to_baskets"
+    ],
+    "d4edddeb8642bded4c9444db57db068bb36187c5": [
+      "g08_micropipette_box_stabilized_lid_open"
+    ],
+    "d598e638d4c63ef1d121c9e8c76a3d6c581446ee": [
+      "b320_synchronized_dual_knob_setting_2",
+      "c02_spoon_marbles",
+      "p0_02_hold_lever_open_latched_door",
+      "ycb08_spatula_flip_sponge"
+    ],
+    "d66e8c8a2fff248dcb0b8223056b2a0a2ec4ac71": [
+      "c02_spoon_marbles"
+    ],
+    "d826e3a2e3931013d9cae8146a29d270ccdf0fd7": [
+      "b05_clear_box_lid"
+    ],
+    "ddf440294d0dd6a0fa87778708cb06a5b44c6b2c": [
+      "c02_spoon_marbles",
+      "c10_two_stage_charging"
+    ],
+    "decdc1ca50013dcab19dbe62a4200e5aed5ad43c": [
+      "b320_cup_stabilized_faucet_open",
+      "ycb10_marker_finger_gait"
+    ],
+    "df80d6defe3a822bebac9476f1978fbe05c7aac3": [
+      "ycb08_spatula_flip_sponge"
+    ],
+    "e175dcf79680a39e78df977d1f105ef5a2b4fe0d": [
+      "ycb01_roll_ball_through_gate"
+    ],
+    "e2efac43542c0f51ed596b0619922707980642bd": [
+      "c02_spoon_marbles",
+      "d09_prepare_coffee",
+      "p001_bimanual_folding_fan_target_angle"
+    ],
+    "e34c6cc45d8b72b19dff5e2dfa00549c4e5fdae8": [
+      "g02_repair_close_device"
+    ],
+    "e688eaa8e92389aa3b5374964b0189f819d101d1": [
+      "b03_peg_in_socket",
+      "b320_as013_utility_knife_body_stabilized_blade_slide",
+      "c02_spoon_marbles",
+      "p001_bimanual_folding_fan_target_angle",
+      "ycb03_airplane_propeller_spin",
+      "ycb10_marker_finger_gait"
+    ],
+    "ee1f1820be2a5f84b1b73bf966312e1d5fa34382": [
+      "b03_peg_in_socket"
+    ],
+    "f19fe3c58f2d24f1a6fd12c3c2313a85c4783dff": [
+      "c10_two_stage_charging"
+    ],
+    "f25a0cd416737ebc2c62b804226dd43097914e99": [
+      "c01_hammer_nail"
+    ],
+    "f4dacf45470709b0cbceaeadb4e4865a41e63d0b": [
+      "c01_hammer_nail"
+    ],
+    "f5c2405630108effcd2608be8a7a7877743fd01d": [
+      "b05_clear_box_lid",
+      "ycb08_spatula_flip_sponge"
+    ],
+    "f5ca1da81e26d3499e0dcca47d3b07c1ff60852d": [
+      "b320_cup_stabilized_faucet_open"
+    ],
+    "fa02242e91b3321b473c338d662b3fe0fd483b86": [
+      "b05_clear_box_lid",
+      "b320_two_block_midair_face_mating"
+    ],
+    "fa9c9275813163e745d215cf1da2e5e9627d5b98": [
+      "b01_pitcher_lid",
+      "b05_clear_box_lid",
+      "b320_dual_drawer_synchronized_open",
+      "b320_two_block_midair_face_mating",
+      "bench320_bc012_dual_can_synchronized_bin_load",
+      "c01_hammer_nail",
+      "d03_bimanual_handoff_to_box",
+      "d05_scissors_three_cuts"
+    ],
+    "fcf9ab8f8578abd18165ab9dcf3960b58c48e68b": [
+      "ycb08_spatula_flip_sponge"
+    ],
+    "fdc21a67f1067a4407eec0a1c114ed888482b330": [
+      "a03_ball_to_bowl",
+      "d03_bimanual_handoff_to_box"
+    ],
+    "fe33f0fad6eb034a32925913b9bf023426b3fd71": [
+      "a02_object_to_tray"
+    ],
+    "ff007b2f99b4c94eececb74627637a7d766be729": [
+      "b320_as019_screwdriver_safe_orientation_handover",
+      "bench320_fu015_laptop_base_stabilized_open",
+      "g02_repair_close_device",
+      "g08_micropipette_box_stabilized_lid_open",
+      "p0_02_hold_lever_open_latched_door",
+      "ycb09_wine_glass_target_transfer"
+    ]
+  },
+  "verified_sources": {
+    "p0_02_hold_lever_open_latched_door": {
+      "be6a3361f313e0682ba71986c3bc310e9046d798863159ba51caf6d7f1b71630": "d598e638d4c63ef1d121c9e8c76a3d6c581446ee",
+      "f3a3631671a6916bca7e82372f9c1d72ff28f812c88041cbd62af63fbb66e7d5": "d598e638d4c63ef1d121c9e8c76a3d6c581446ee"
+    }
+  }
+}

@@ -18,6 +18,7 @@ STATUS_FILE="$TOOLCHAIN_ROOT/install-status.json"
 # Collection workers intentionally disable user-site packages.  Apply the same
 # isolation while installing and qualifying the runtime so ~/.local cannot hide
 # a missing dependency in the published toolchain.
+unset PYTHONPATH PYTHONHOME
 export PYTHONNOUSERSITE=1
 export PIP_DISABLE_PIP_VERSION_CHECK=1
 export PIP_NO_INPUT=1
@@ -197,6 +198,10 @@ fi
 git -C "$ISAACLAB_SOURCE" fetch --depth 1 origin "$ISAACLAB_COMMIT"
 git -C "$ISAACLAB_SOURCE" checkout --detach "$ISAACLAB_COMMIT"
 
+# Resolve the historical Lab installer requirements with the Isaac Sim 6.0.1 stack.
+sed -i 's/coverage==7\.6\.1/coverage==7.4.4/' "$ISAACLAB_SOURCE/source/isaaclab/setup.py"
+sed -i 's/packaging<24/packaging==26.0/' "$ISAACLAB_SOURCE/source/isaaclab_rl/setup.py"
+
 (
   export VIRTUAL_ENV="$PYTHON_ENV"
   export CONDA_PREFIX="$PYTHON_ENV"
@@ -208,7 +213,7 @@ git -C "$ISAACLAB_SOURCE" checkout --detach "$ISAACLAB_COMMIT"
 "$PYTHON" -m pip install --upgrade "newton-actuators==0.1.0"
 HANDSON_ISAACSIM_NEWTON_PYTHON="$PYTHON" \
 HANDSON_NEWTON_GPU_TO_GPU_OVERLAY="$OVERLAY" \
-  "$ROOT/scripts/install_newton_gpu_to_gpu_overlay.sh"
+  bash "$ROOT/scripts/install_newton_gpu_to_gpu_overlay.sh"
 
 PYTHONPATH="$OVERLAY${PYTHONPATH:+:$PYTHONPATH}" "$PYTHON" - <<'PY'
 import importlib

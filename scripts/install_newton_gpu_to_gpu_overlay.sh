@@ -3,8 +3,33 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OVERLAY="${HANDSON_NEWTON_GPU_TO_GPU_OVERLAY:-$ROOT/../handson-local-state/runtime/newton-gpu-to-gpu-v1}"
+RUNTIME_ROOT="${HANDSON_LOCAL_RUNTIME_ROOT:-$ROOT/../handson-local-state/runtime}"
+TOOLCHAIN_ROOT="${HANDSON_ISAACSIM_NEWTON_TOOLCHAIN_ROOT:-$RUNTIME_ROOT/.handson_isaacsim/toolchain-6.0.1}"
+OVERLAY="${HANDSON_NEWTON_GPU_TO_GPU_OVERLAY:-$RUNTIME_ROOT/newton-gpu-to-gpu-v1}"
 QD_PROJECTION_PATCH="$ROOT/scripts/patches/newton_gpu_to_gpu_v1/b03_qd_projection.patch"
+MARKER="HANDSON_B03_NEWTON_QD_PROJECTION_V1"
+RECORDED_OVERLAY=""
+
+if [[ $# == 1 && $1 == --recorded-physics ]]; then
+  RECORDED_OVERLAY="${HANDSON_NEWTON_GPU_TO_GPU_OVERLAY:-$RUNTIME_ROOT/newton-wuji2-recorded-overlay-v1}"
+  unset PYTHONPATH PYTHONHOME
+  export PYTHONNOUSERSITE=1
+  # The recorded collector verifies the historical marker and both source hashes.
+  MARKER="DEXJOCO_B03_NEWTON_QD_PROJECTION_V1"
+  qualify_recorded() {
+    python3 "$ROOT/scripts/newton_wuji2/physics_toolchain.py" --toolchain "$TOOLCHAIN_ROOT" --overlay "$1" --install-recorded-numpy
+  }
+  if [[ -e "$RECORDED_OVERLAY" ]]; then
+    qualify_recorded "$RECORDED_OVERLAY"
+    exit 0
+  fi
+  mkdir -p "$(dirname "$RECORDED_OVERLAY")"
+  OVERLAY="$(mktemp -d -- "${RECORDED_OVERLAY%/}.install.XXXXXX")"
+  trap 'rm -rf -- "$OVERLAY"' EXIT
+elif [[ $# != 0 ]]; then
+  echo "Usage: bash $0 [--recorded-physics]" >&2
+  exit 2
+fi
 
 if ! command -v patch >/dev/null 2>&1; then
   echo "Install the system 'patch' utility before installing the Newton overlay." >&2
@@ -13,8 +38,8 @@ fi
 
 if [[ -n "${HANDSON_ISAACSIM_NEWTON_PYTHON:-}" ]]; then
   NEWTON_PYTHON="$HANDSON_ISAACSIM_NEWTON_PYTHON"
-elif [[ -x "$ROOT/../handson-local-state/runtime/.handson_isaacsim/toolchain-6.0.1/env/bin/python" ]]; then
-  NEWTON_PYTHON="$ROOT/../handson-local-state/runtime/.handson_isaacsim/toolchain-6.0.1/env/bin/python"
+elif [[ -x "$TOOLCHAIN_ROOT/env/bin/python" ]]; then
+  NEWTON_PYTHON="$TOOLCHAIN_ROOT/env/bin/python"
 elif [[ -x "$ROOT/.handson_isaacsim/toolchain-6.0.1/env/bin/python" ]]; then
   NEWTON_PYTHON="$ROOT/.handson_isaacsim/toolchain-6.0.1/env/bin/python"
 else
@@ -36,19 +61,20 @@ if [[ ! -f "$QD_PROJECTION_PATCH" ]]; then
   echo "Missing Newton velocity-projection patch: $QD_PROJECTION_PATCH" >&2
   exit 1
 fi
-if grep -Fq "HANDSON_B03_NEWTON_QD_PROJECTION_V1" \
+if grep -Fq "$MARKER" \
     "$OVERLAY/mujoco_warp/_src/forward.py" \
-  && grep -Fq "HANDSON_B03_NEWTON_QD_PROJECTION_V1" \
+  && grep -Fq "$MARKER" \
     "$OVERLAY/newton/_src/solvers/mujoco/solver_mujoco.py"; then
   echo "Newton velocity-projection patch is already installed."
 else
-  patch --batch --forward -p1 -d "$OVERLAY" <"$QD_PROJECTION_PATCH"
+  sed "s/HANDSON_B03_NEWTON_QD_PROJECTION_V1/$MARKER/g" "$QD_PROJECTION_PATCH" \
+    | patch --batch --forward -p1 -d "$OVERLAY"
 fi
 
 for patched_source in \
   "$OVERLAY/mujoco_warp/_src/forward.py" \
   "$OVERLAY/newton/_src/solvers/mujoco/solver_mujoco.py"; do
-  if ! grep -Fq "HANDSON_B03_NEWTON_QD_PROJECTION_V1" "$patched_source"; then
+  if ! grep -Fq "$MARKER" "$patched_source"; then
     echo "Newton velocity-projection patch did not update: $patched_source" >&2
     exit 1
   fi
@@ -76,3 +102,12 @@ if not hasattr(wp.DeterministicMode, "GPU_TO_GPU"):
     raise SystemExit("Warp does not expose DeterministicMode.GPU_TO_GPU")
 print(f"Newton GPU_TO_GPU overlay ready: {actual}")
 PY
+
+if [[ -n "$RECORDED_OVERLAY" ]]; then
+  qualify_recorded "$OVERLAY"
+  if ! mv -T -- "$OVERLAY" "$RECORDED_OVERLAY"; then
+    # A concurrent installer may already have published its verified directory.
+    qualify_recorded "$RECORDED_OVERLAY"
+  fi
+  echo "Recorded solver overlay ready at $RECORDED_OVERLAY."
+fi

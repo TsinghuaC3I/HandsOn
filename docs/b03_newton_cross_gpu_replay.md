@@ -1,5 +1,7 @@
 # B03 Newton 跨 GPU 物理复现
 
+如果手上是 `newton_wuji2/raw/` 发布的轨迹，可以用物理回放入口按录制版本重建场景，核对轨迹、成功步和状态写入计数。下文的跨 GPU 认证还需要规定的软硬件环境及独立验收报告。[公开轨迹物理回放说明](newton-wuji2-dataset.md#physical-replay)
+
 ## 边界
 
 B03 的正式 Newton 数据与 Isaac Sim 任务共用同一套 scene、seeded
@@ -36,7 +38,7 @@ Isaac Sim 6 官方环境仍锁定旧版 Newton/Warp。数采工作台更新后�
 overlay；也可以手动执行完整引导器：
 
 ```bash
-./scripts/install_isaacsim_newton_runtime.sh
+bash scripts/install_isaacsim_newton_runtime.sh
 ```
 
 默认安装日志位于
