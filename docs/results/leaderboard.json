@@ -1,6 +1,6 @@
 {
   "schema": "handson_unified_leaderboard_v1",
-  "updated_utc": "2026-12-06T00:00:00+00:00",
+  "updated_utc": "2026-12-08T00:00:00+00:00",
   "metric": "Native task success; Core-50 and Transfer-16 are task-macro rates. Overall is the 66-task macro mean, weighted by 50 and 16 tasks.",
   "caveat": "Models differ in observations, action interface, interaction budgets and trial counts. Trained-model overall rates are derived from manuscript suite rates rounded to one decimal place.",
   "fable_snapshot_complete_original_audit": false,
@@ -38,6 +38,39 @@
         "artifacts": "https://modelscope.cn/datasets/KAI03013/handson-150k-eval-artifacts-redacted"
       },
       "transfer_successes": 9,
+      "transfer_trials": 800
+    },
+    {
+      "model": "FluxVLA-WAM v1.0",
+      "core_percent": 39.34,
+      "transfer_percent": 0.38,
+      "overall_percent": 29.89,
+      "core_successes": 1967,
+      "core_trials": 5000,
+      "overall_derived_from_rounded_suite_rates": false,
+      "protocol": "handson-eval-v1 (Multi-task policy); http_physical_eef52, horizon 16; 247 reset-rejected candidates skipped",
+      "source": "leaderboard/submissions/20261208_fluxvla_fluxvla-wam",
+      "track": "multi_task",
+      "evaluation": "submitting_team",
+      "contributor": "FluxVLA",
+      "organization": "LimX Dynamics",
+      "model_type": [
+        "WAM"
+      ],
+      "ranked": true,
+      "submission_id": "20261208_fluxvla_fluxvla-wam",
+      "listed_at": "2026-12-08",
+      "ci95_percent": [
+        29.05,
+        30.73
+      ],
+      "links": {
+        "report": "https://huggingface.co/limxdynamics/FluxVLAEngine/blob/ea655b11df3a7078c9d36a156998ba6342c86a86/fluxvla_wam_handson_70k/technical_report.md",
+        "code": "https://github.com/FluxVLA/FluxThemis",
+        "checkpoint": "https://huggingface.co/limxdynamics/FluxVLAEngine/tree/ea655b11df3a7078c9d36a156998ba6342c86a86/fluxvla_wam_handson_70k",
+        "artifacts": "https://huggingface.co/datasets/limxdynamics/FluxVLAData/tree/3c1f7e6d0ed3d2b3fcaecad094ad0c81028640a2/HandsOn_eval_v1/fluxvla_wam_70k"
+      },
+      "transfer_successes": 3,
       "transfer_trials": 800
     },
     {
