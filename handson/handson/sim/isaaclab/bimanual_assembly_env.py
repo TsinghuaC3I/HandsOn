@@ -47,6 +47,12 @@ from .compat import (
     isaaclab_uses_xyzw,
     make_simulation_cfg,
     normalize_physics_backend,
+    qualify_newton_mujoco_gpu_to_gpu_solver,
+)
+from .newton_determinism import (
+    NEWTON_CROSS_GPU_PROFILE,
+    configure_newton_determinism,
+    normalize_newton_replay_profile,
 )
 from .physics_config import (
     SINGLE_ENV_GPU_MAX_RIGID_CONTACT_COUNT,
@@ -207,6 +213,18 @@ def _end_effector_link_jacobian(
         full_jacobian = _torch_view(robot.root_physx_view.get_jacobians())
     body_jacobian = full_jacobian[:, int(ee_jacobi_idx), :, :]
     return body_jacobian[:, :, joint_ids]
+
+
+def _canonical_newton_broad_phase(value: Any) -> str:
+    """Return a process-stable Newton broad-phase identifier."""
+
+    if isinstance(value, str):
+        return value.strip().lower()
+    type_name = type(value).__name__.lower()
+    return next(
+        (name for name in ("explicit", "sap", "nxn") if name in type_name),
+        type_name,
+    )
 
 
 def _bool_env(name: str, default: bool = False) -> bool:
@@ -428,6 +446,8 @@ class BimanualAssemblyIsaacLabEnv(BimanualRuntimeSupport, gym.Env):
         hz: int = 30,
         isaac_device: str | None = None,
         physics_backend: str = "physx",
+        newton_replay_profile: str | None = None,
+        newton_use_cuda_graph: bool | None = None,
         existing_simulation_app: Any | None = None,
         existing_app_launcher: Any | None = None,
         **_: Any,
@@ -566,6 +586,49 @@ class BimanualAssemblyIsaacLabEnv(BimanualRuntimeSupport, gym.Env):
             launch_isaac = not _bool_env("HANDSON_ISAACSIM_INTERFACE_ONLY")
         self._launch_isaac = bool(launch_isaac)
         self._headless = render_mode != "human" if headless is None else bool(headless)
+        is_steel = bool(
+            getattr(self, "_benchmark_steel", False)
+            or getattr(self, "_kitchen_rigid_solver", None) == "steel"
+        )
+        if not hasattr(self, "_newton_replay_profile"):
+            self._newton_replay_profile = (
+                normalize_newton_replay_profile(newton_replay_profile)
+                if self._physics_backend == "newton"
+                else None
+            )
+        if not hasattr(self, "_newton_determinism_contract"):
+            newton_runtime_requested = bool(
+                self._physics_backend == "newton"
+                and self._launch_isaac
+                and not hasattr(self, "_soft_asset_name")
+                and not is_steel
+            )
+            self._newton_determinism_contract = (
+                configure_newton_determinism(self._newton_replay_profile)
+                if newton_runtime_requested
+                else {}
+            )
+        if not hasattr(self, "_newton_use_cuda_graph"):
+            self._newton_use_cuda_graph = bool(
+                self._physics_backend == "newton"
+                and not hasattr(self, "_soft_asset_name")
+                and not is_steel
+                and (
+                    bool(newton_use_cuda_graph)
+                    if newton_use_cuda_graph is not None
+                    else _bool_env("HANDSON_NEWTON_USE_CUDA_GRAPH", True)
+                )
+            )
+        if not hasattr(self, "_newton_cuda_graph_captured"):
+            self._newton_cuda_graph_captured = False
+        if not hasattr(self, "_newton_cuda_graph_scope"):
+            self._newton_cuda_graph_scope = "disabled"
+        if not hasattr(self, "_newton_cuda_graph_capture_mode"):
+            self._newton_cuda_graph_capture_mode = "disabled"
+        if not hasattr(self, "_newton_manager_decimation"):
+            self._newton_manager_decimation = 1
+        if not hasattr(self, "_newton_graph_captured_before_last_reset"):
+            self._newton_graph_captured_before_last_reset = False
 
         self._app_launcher = existing_app_launcher
         self._simulation_app = existing_simulation_app
@@ -738,6 +801,16 @@ class BimanualAssemblyIsaacLabEnv(BimanualRuntimeSupport, gym.Env):
             "hz": int(self.hz),
             "isaac_device": str(self._isaac_device),
             "physics_backend": str(self._physics_backend),
+            **(
+                {
+                    "newton_replay_profile": self._newton_replay_profile,
+                    "newton_use_cuda_graph": bool(
+                        getattr(self, "_newton_use_cuda_graph", False)
+                    ),
+                }
+                if self._physics_backend == "newton"
+                else {}
+            ),
         }
 
     def _make_native_scene_cfg(self, *, num_envs: int, env_spacing: float):
@@ -2305,9 +2378,45 @@ class BimanualAssemblyIsaacLabEnv(BimanualRuntimeSupport, gym.Env):
         self._randomize_scene_visuals = randomize_scene_visuals
         validate_asset_files()
 
+        is_steel = bool(
+            getattr(self, "_benchmark_steel", False)
+            or getattr(self, "_kitchen_rigid_solver", None) == "steel"
+        )
+        if self._physics_backend == "newton":
+            finalize_solver = getattr(self, "_finalize_newton_solver_settings", None)
+            if callable(finalize_solver):
+                self._newton_solver_settings = finalize_solver(
+                    getattr(self, "_newton_solver_settings", None)
+                )
+            if (
+                not hasattr(self, "_soft_asset_name")
+                and not is_steel
+                and not getattr(self, "_newton_determinism_contract", None)
+            ):
+                self._newton_determinism_contract = configure_newton_determinism(
+                    getattr(self, "_newton_replay_profile", None)
+                )
+        newton_mjwarp = bool(
+            self._physics_backend == "newton"
+            and not hasattr(self, "_soft_asset_name")
+            and not is_steel
+        )
+        newton_gpu_to_gpu = bool(
+            newton_mjwarp
+            and getattr(self, "_newton_determinism_contract", {}).get(
+                "warp_deterministic_mode"
+            )
+            == "gpu_to_gpu"
+        )
         sim_cfg = make_simulation_cfg(
             sim_utils,
             physics_backend=self._physics_backend,
+            newton_solver_kwargs=getattr(self, "_newton_solver_settings", None),
+            newton_deterministic_contacts=newton_mjwarp,
+            newton_gpu_to_gpu=newton_gpu_to_gpu,
+            newton_use_cuda_graph=bool(
+                newton_mjwarp and getattr(self, "_newton_use_cuda_graph", False)
+            ),
             device=self._isaac_device,
             dt=self._physics_dt,
             render_interval=_bimanual_simulation_render_interval(
@@ -2374,12 +2483,153 @@ class BimanualAssemblyIsaacLabEnv(BimanualRuntimeSupport, gym.Env):
 
         install_environment(self)
         self._sim.reset()
+        if newton_gpu_to_gpu:
+            self._newton_determinism_contract.update(
+                qualify_newton_mujoco_gpu_to_gpu_solver()
+            )
+        if newton_mjwarp:
+            manager = self._sim.physics_manager
+            self._newton_cuda_graph_capture_mode = (
+                "rtx_relaxed_deferred"
+                if self._newton_use_cuda_graph
+                and getattr(manager, "_usdrt_stage", None) is not None
+                else "standard_warp"
+                if self._newton_use_cuda_graph
+                else "disabled"
+            )
+            self._newton_manager_decimation = 1
+            manager.set_decimation(self._newton_manager_decimation)
+            self._verify_newton_determinism()
         self._sim_dt = float(self._sim.get_physics_dt())
         self._cache_joint_targets()
         self._init_haorui_rokae_ik()
         self._reset_scene_state()
+        if newton_mjwarp and getattr(self, "_newton_use_cuda_graph", False):
+            for _ in range(5):
+                self._step_isaaclab()
+            self._verify_newton_cuda_graph()
+            self._newton_graph_captured_before_last_reset = bool(
+                self._newton_cuda_graph_captured
+            )
+            self._reset_scene_state()
         self._refresh_object_poses()
         print("[HandsOn/IsaacLab] Native bimanual assembly collection ready", flush=True)
+
+    def _verify_newton_determinism(self) -> None:
+        """Fail unless both Warp atomics and Newton contacts are deterministic."""
+
+        if self._physics_backend != "newton":
+            return
+        from isaaclab_newton.physics import NewtonManager
+        import warp as wp
+
+        task_label = str(getattr(self, "task_name", None) or type(self).__name__)
+        gpu_to_gpu = getattr(
+            getattr(wp, "DeterministicMode", None),
+            "GPU_TO_GPU",
+            None,
+        )
+        if gpu_to_gpu is None or wp.config.deterministic != gpu_to_gpu:
+            raise RuntimeError(
+                f"{task_label} Newton is not running Warp GPU_TO_GPU."
+            )
+        expected_max_records = int(
+            getattr(self, "_newton_determinism_contract", {}).get(
+                "warp_deterministic_max_records",
+                0,
+            )
+        )
+        live_max_records = int(
+            getattr(wp.config, "deterministic_max_records", 0)
+        )
+        if expected_max_records and live_max_records != expected_max_records:
+            raise RuntimeError(
+                f"{task_label} Warp deterministic record bound changed "
+                f"from {expected_max_records} to {live_max_records}."
+            )
+        solver = getattr(NewtonManager, "_solver", None)
+        if solver is None or getattr(solver, "_deterministic", None) != gpu_to_gpu:
+            raise RuntimeError(
+                f"{task_label} SolverMuJoCo did not preserve GPU_TO_GPU."
+            )
+
+        pipeline = getattr(NewtonManager, "_collision_pipeline", None)
+        if pipeline is None:
+            raise RuntimeError(
+                f"{task_label} Newton did not initialize its collision pipeline."
+            )
+        if getattr(pipeline, "deterministic", False) is not True:
+            raise RuntimeError(
+                f"{task_label} Newton collision ordering is not deterministic."
+            )
+        broad_phase = _canonical_newton_broad_phase(
+            getattr(pipeline, "broad_phase", "explicit")
+        )
+        if broad_phase != "explicit":
+            raise RuntimeError(
+                f"{task_label} Newton cross-GPU replay requires the "
+                f"explicit broad phase; got {broad_phase!r}."
+            )
+        self._newton_determinism_contract = {
+            **dict(getattr(self, "_newton_determinism_contract", {})),
+            "collision_pipeline_deterministic": True,
+            "collision_broad_phase": broad_phase,
+            "warp_deterministic_mode": "gpu_to_gpu",
+            "solver_deterministic_mode": "gpu_to_gpu",
+            **(
+                {"warp_deterministic_max_records": live_max_records}
+                if expected_max_records
+                else {}
+            ),
+            "cross_gpu_ready": bool(
+                getattr(self, "_newton_replay_profile", None)
+                == NEWTON_CROSS_GPU_PROFILE
+            ),
+        }
+        print(
+            "[HandsOn/Newton] collision pipeline: "
+            f"deterministic=True, broad_phase={broad_phase}",
+            flush=True,
+        )
+
+    def _verify_newton_cuda_graph(self) -> None:
+        """Fail startup if Newton requested CUDA graph execution but capture fell back."""
+
+        if self._physics_backend != "newton":
+            return
+        if not bool(getattr(self, "_newton_use_cuda_graph", False)):
+            self._newton_cuda_graph_captured = False
+            self._newton_cuda_graph_scope = "disabled"
+            return
+
+        from isaaclab_newton.physics import NewtonManager
+
+        task_label = str(getattr(self, "task_name", None) or type(self).__name__)
+        graph = getattr(NewtonManager, "_graph", None)
+        capture_pending = bool(
+            getattr(NewtonManager, "_graph_capture_pending", False)
+        )
+        if graph is None or capture_pending:
+            raise RuntimeError(
+                f"{task_label} requested Newton CUDA graph execution, "
+                "but graph capture did not complete during startup."
+            )
+        active_manager = (
+            getattr(getattr(self, "_sim", None), "physics_manager", None)
+            or NewtonManager
+        )
+        all_graphable = bool(active_manager._is_all_graphable())
+        self._newton_cuda_graph_captured = True
+        self._newton_cuda_graph_scope = (
+            "newton_manager_simulate_full"
+            if all_graphable
+            else "newton_manager_simulate_physics_only"
+        )
+        print(
+            "[HandsOn/Newton] CUDA graph captured: "
+            f"scope={self._newton_cuda_graph_scope}",
+            flush=True,
+        )
 
     def reapply_reference_robot_appearance(self) -> int:
         """Refresh the shared appearance without replacing live robot meshes."""
