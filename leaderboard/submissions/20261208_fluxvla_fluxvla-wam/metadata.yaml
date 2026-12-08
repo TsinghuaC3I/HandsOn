@@ -1,0 +1,47 @@
+protocol: handson-eval-v1
+track: multi_task
+
+submission:
+  team: FluxVLA
+  organization: LimX Dynamics
+  contact_email: stephen@limxdynamics.com
+
+model:
+  name: FluxVLA-WAM
+  version: v1.0
+  type: [WAM]
+  parameters_billion: 12.4
+
+links:
+  report: https://huggingface.co/limxdynamics/FluxVLAEngine/blob/ea655b11df3a7078c9d36a156998ba6342c86a86/fluxvla_wam_handson_70k/technical_report.md
+  code: https://github.com/FluxVLA/FluxThemis
+  checkpoint: https://huggingface.co/limxdynamics/FluxVLAEngine/tree/ea655b11df3a7078c9d36a156998ba6342c86a86/fluxvla_wam_handson_70k
+  artifacts: https://huggingface.co/datasets/limxdynamics/FluxVLAData/tree/3c1f7e6d0ed3d2b3fcaecad094ad0c81028640a2/HandsOn_eval_v1/fluxvla_wam_70k
+
+training:
+  handson_data: HandsOn Core-50 PhysX training split.
+  external_data: >-
+    Curated egocentric five-finger manipulation videos used for pretraining
+    prior to HandsOn Core-50 fine-tuning.
+  pretrained_init: >-
+    OpenWAM-Alpha foundation model
+    (https://huggingface.co/OpenWAM/OpenWAM-Alpha-Pretrain-Foundation-Model)
+  transfer16_data: false
+  evaluation_feedback_used: false
+
+interface:
+  transport: http_physical_eef52
+  action_horizon: 16
+  history_frames: 1
+  uses_task_identifier: false
+
+notes: >-
+  Evaluated checkpoint step-070000 (model.safetensors SHA-256:
+  56ffed0d46ccc252a0895793a92f835c3a3ad40434324f68cea54a0a9f3816c5,
+  norm_stats.json SHA-256:
+  ae33f98427779f2b8ad92c084b91b1871d6c7f60665c78042f4253ae1c5e0da4). Model
+  inference and ZMQ serving are implemented in FluxVLA
+  (https://github.com/FluxVLA/FluxVLA) and evaluated via FluxThemis
+  (https://github.com/FluxVLA/FluxThemis) over HTTP/NPZ. Action denoising draws
+  independent random noise per request and ignores task, seed, and request
+  metadata fields.
