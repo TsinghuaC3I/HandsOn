@@ -6659,8 +6659,8 @@ def test_render_captures_each_camera_after_exposure_and_accumulation(monkeypatch
     frames = env.render()
     expected = [("pose",), ("hidden", False)]
     for i, name in enumerate(_RECORDING_CAMERA_NAMES):
-        if i == 1:
-            expected.append(("hidden", True))
+        if i:
+            expected.append(("hidden", ("left", "right")[i - 1]))
         expected.append(("exposure", name))
         expected.extend([("render",), ("update", name)] * passes)
         expected.append(("read", name))

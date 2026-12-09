@@ -9,6 +9,8 @@ The extraction fixture preserves the pre-refactor method fingerprints.
 from __future__ import annotations
 
 from typing import Any
+from .recording_cameras import capture_with_wrist_visibility
+
 import numpy as np
 import time
 
@@ -656,20 +658,22 @@ class BimanualRuntimeSupport:
         frames: dict[str, np.ndarray] = {}
         if self._sim is not None and self._scene is not None:
             self._update_recording_cameras()
-            # Keep the six near-field housing/adapter visuals hidden for every
-            # camera. Switching their visibility between head and wrist passes
-            # invalidates RTX temporal history, flashes the viewport, and
-            # requires four renders. One stable scene gives every camera a
-            # coherent frame from a single render.
-            self._set_wrist_obstructions_hidden(True)
-            self._sim.render()
-            for name, fallback_key in (
+            camera_specs = (
                 ("head_camera", "ego"),
                 ("wrist_left_camera", "wrist_left"),
                 ("wrist_right_camera", "wrist_right"),
-            ):
-                self._scene[name].update(self._control_dt)
-                frames[name] = self._camera_rgb_frame(name, fallback_key)
+            )
+
+            def capture_specs(specs):
+                self._sim.render()
+                for name, fallback_key in specs:
+                    self._scene[name].update(self._control_dt)
+                    frames[name] = self._camera_rgb_frame(name, fallback_key)
+
+            capture_with_wrist_visibility(
+                camera_specs, capture_specs, self._set_wrist_obstructions_hidden,
+                accurate=self._accurate_camera_visibility,
+            )
 
         for name, fallback_key in (
             ("head_camera", "ego"),

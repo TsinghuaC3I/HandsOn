@@ -102,6 +102,7 @@ from .runtime_display import (
     isaac_ultra_rendering_enabled,
 )
 from .recording_cameras import (
+    capture_with_wrist_visibility,
     CAMERA_PROFILE_NAME,
     D09_OPERATOR_VIEWPORT_CAMERA_EYE,
     D09_OPERATOR_VIEWPORT_CAMERA_TARGET,
@@ -31250,7 +31251,7 @@ class HandsOnABCIsaacLabEnv(CollectionRuntimeSupport, BimanualAssemblyIsaacLabEn
                 self._isaac_warnings.append(message)
                 print(f"[HandsOn/IsaacLab] {message}", flush=True)
 
-    def _set_wrist_obstructions_hidden(self, hidden: bool) -> None:
+    def _set_wrist_obstructions_hidden(self, hidden: bool | str) -> None:
         if self._stage is None:
             return
         if self._wrist_obstruction_visibility is None:
@@ -40770,25 +40771,16 @@ class HandsOnABCIsaacLabEnv(CollectionRuntimeSupport, BimanualAssemblyIsaacLabEn
                         camera.update(self._control_dt, force_recompute=True)
                     frames[name] = self._camera_rgb_frame(name, fallback_key)
 
-            if (
-                self._accurate_camera_visibility
-                and not self._deferred_arm_render
-            ):
-                try:
-                    self._set_wrist_obstructions_hidden(False)
-                    capture_specs(camera_specs[:1])
-                    self._set_wrist_obstructions_hidden(True)
-                    capture_specs(camera_specs[1:])
-                finally:
-                    self._set_wrist_obstructions_hidden(False)
+            try:
+                capture_with_wrist_visibility(
+                    camera_specs, capture_specs, self._set_wrist_obstructions_hidden,
+                    accurate=self._accurate_camera_visibility,
+                    deferred=self._deferred_arm_render,
+                )
+            finally:
+                if self._accurate_camera_visibility and not self._deferred_arm_render:
                     from .default_appearance import configure_exposure
                     configure_exposure()
-            else:
-                if not self._deferred_arm_render:
-                    # The live/default path shares one stable visibility set
-                    # across the viewport and every camera for low latency.
-                    self._set_wrist_obstructions_hidden(True)
-                capture_specs(camera_specs)
         for name, fallback_key in (
             ("head_camera", "ego"),
             ("wrist_left_camera", "wrist_left"),

@@ -290,6 +290,105 @@ def test_standalone_bimanual_collection_uses_native_wrist_resolution() -> None:
     )
 
 
+def test_switching_wrist_preserves_opposite_hardware_and_hand_surfaces():
+    Usd = pytest.importorskip("pxr.Usd")
+    from pxr import UsdGeom, UsdPhysics
+
+    stage = Usd.Stage.CreateInMemory()
+    env = object.__new__(BimanualAssemblyIsaacLabEnv)
+    env._stage = stage
+    env._wrist_obstruction_visibility = None
+    env._wrist_obstructions_hidden = None
+    hardware, preserved, original_hidden = {}, [], []
+    for side in ("left", "right"):
+        robot = f"/World/HandsOnRobots/{side.title()}Robot"
+        link = f"{robot}/rokae_link7"
+        hardware[side] = [
+            UsdGeom.Mesh.Define(stage, path) for path in (
+                f"{link}/visuals/shell",
+                f"/World/link7_{side}_01/visuals/shell",
+                f"/World/attachment_{side}/visuals/adapter",
+                f"{robot}/{side}_wrist_fisheye_mount/visuals/housing",
+                f"{robot}/{side}_wrist_fisheye_flange_assembly_visual",
+            )
+        ]
+        finger = UsdGeom.Mesh.Define(stage, f"{link}/palm/finger/visuals")
+        collider = UsdGeom.Mesh.Define(stage, f"{robot}/{side}_wrist_fisheye_flange_assembly_collision")
+        UsdPhysics.CollisionAPI.Apply(collider.GetPrim())
+        preserved.extend((finger, collider))
+        spare = UsdGeom.Mesh.Define(stage, f"{link}/visuals/spare")
+        spare.CreateVisibilityAttr().Set(UsdGeom.Tokens.invisible)
+        original_hidden.append(spare)
+
+    for mode in ("left", "right", True, False):
+        env._set_wrist_obstructions_hidden(mode)
+        for side, meshes in hardware.items():
+            hidden = mode is True or mode == side
+            expected = UsdGeom.Tokens.invisible if hidden else UsdGeom.Tokens.inherited
+            for mesh in meshes:
+                assert mesh.ComputeVisibility() == expected, (mode, mesh.GetPath())
+        assert all(mesh.ComputeVisibility() == UsdGeom.Tokens.inherited for mesh in preserved)
+        assert all(mesh.ComputeVisibility() == UsdGeom.Tokens.invisible for mesh in original_hidden)
+
+
+@pytest.mark.parametrize("renderer,passes", [("bimanual", 1), ("collection", 1), ("photograph", 2)])
+def test_native_renderers_use_per_camera_visibility(renderer, passes):
+    from types import SimpleNamespace
+    from handson.sim.isaaclab.bimanual_runtime import BimanualRuntimeSupport
+    from handson.sim.isaaclab.collection_runtime import CollectionRuntimeSupport
+    from handson.sim.isaaclab.core_photograph_env import HandsOnABCIsaacLabEnv
+
+    render = {
+        "bimanual": BimanualRuntimeSupport.render,
+        "collection": CollectionRuntimeSupport.render,
+        "photograph": HandsOnABCIsaacLabEnv.render,
+    }[renderer]
+    names = ("head_camera", "wrist_left_camera", "wrist_right_camera")
+    expected = dict(zip(names, [False, "left", "right"]))
+    modes, renders = [], []
+
+    def read_frame(name, fallback):
+        assert renders[-1] == expected[name]
+        return np.full((1, 1, 3), len(renders), np.uint8)
+
+    cameras = {name: SimpleNamespace(update=lambda dt: None) for name in names}
+    env = SimpleNamespace(
+        _sim=SimpleNamespace(render=lambda: renders.append(modes[-1])),
+        _cameras=cameras,
+        _scene=cameras,
+        _control_dt=1 / 30,
+        _deferred_camera_render=False,
+        _deferred_arm_render=False,
+        _accurate_camera_visibility=True,
+        _render_accumulation_passes=passes,
+        _update_recording_cameras=lambda: None,
+        _set_wrist_obstructions_hidden=modes.append,
+        _camera_rgb_frame=read_frame,
+    )
+    frames = render(env)
+    assert modes == [False, "left", "right", False]
+    assert renders == [mode for mode in expected.values() for _ in range(passes)]
+    for i, frame in enumerate(frames):
+        assert (frame == np.rint(i * passes + (passes + 1) / 2)).all()
+
+
+def test_accurate_capture_restores_visibility_after_camera_error():
+    from handson.sim.isaaclab.recording_cameras import capture_with_wrist_visibility
+
+    modes = []
+
+    def capture(specs):
+        if specs[0][0] == "wrist_right_camera":
+            raise RuntimeError("camera unavailable")
+
+    with pytest.raises(RuntimeError, match="camera unavailable"):
+        capture_with_wrist_visibility(
+            (("wrist_left_camera", "wrist_left"), ("wrist_right_camera", "wrist_right")),
+            capture, modes.append, accurate=True,
+        )
+    assert modes == ["left", "right", False]
+
+
 def test_accurate_visibility_uses_per_camera_exposure_and_render(monkeypatch) -> None:
     events: list[str] = []
     monkeypatch.setattr("handson.sim.isaaclab.default_appearance.configure_exposure", lambda name="head_camera": events.append("exposure:"+name))
@@ -333,10 +432,11 @@ def test_accurate_visibility_uses_per_camera_exposure_and_render(monkeypatch) ->
         "exposure:head_camera",
         "render",
         "update:head_camera",
-        "hidden:True",
+        "hidden:left",
         "exposure:wrist_left_camera",
         "render",
         "update:wrist_left_camera",
+        "hidden:right",
         "exposure:wrist_right_camera",
         "render",
         "update:wrist_right_camera",
