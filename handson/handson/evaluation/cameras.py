@@ -140,6 +140,8 @@ def render_probe(env, job, output, number, seed, phase, capture, *, save_png=Tru
 
 def capture_split_views(capture_one, set_hidden, settings, photometry):
     """Capture/copy each role under its own exposure and visibility state."""
+    from ..sim.isaaclab.recording_cameras import WRIST_MASK_BY_SENSOR
+
     prefix = '/rtx/post/tonemap/'
     common = {prefix+'cameraShutter': photometry['camera_shutter'],
               prefix+'fNumber': photometry['f_number']}
@@ -150,13 +152,13 @@ def capture_split_views(capture_one, set_hidden, settings, photometry):
         for k,v in common.items():
             settings.set(k, float(v))
         for role,sensor in SENSORS.items():
-            hidden = role != 'main'
-            set_hidden(hidden)
+            mask = WRIST_MASK_BY_SENSOR[sensor]
+            set_hidden(mask)
             iso = float(photometry['film_iso_by_sensor'][sensor])
             settings.set(key, iso)
             # Copy now: a later camera pass can update every render product.
             images[role] = capture_one(role).copy()
-            receipt.append(dict(role=role, wrist_obstructions_hidden=hidden,
+            receipt.append(dict(role=role, wrist_obstructions_hidden=bool(mask), hidden_wrist_side=mask or None,
                                 requested_iso=iso, actual_iso=settings.get(key)))
     finally:
         try:

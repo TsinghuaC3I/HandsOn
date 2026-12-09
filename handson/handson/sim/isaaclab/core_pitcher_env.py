@@ -14625,7 +14625,7 @@ class HandsOnABCIsaacLabEnv(CollectionRuntimeSupport, BimanualAssemblyIsaacLabEn
                 self._isaac_warnings.append(message)
                 print(f"[HandsOn/IsaacLab] {message}", flush=True)
 
-    def _set_wrist_obstructions_hidden(self, hidden: bool) -> None:
+    def _set_wrist_obstructions_hidden(self, hidden: bool | str) -> None:
         if self._stage is None:
             return
         if self._wrist_obstruction_visibility is None:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 import warnings
 from typing import Any
 
@@ -456,9 +457,9 @@ def _inherited_recording_camera_profile() -> dict[str, Any]:
                 if CAMERA_PROFILE_NAME == DEFAULT_CAMERA_PROFILE_NAME
                 else "shared low-latency obstruction mask"
             ),
-            "wrist": "near-field camera housing and connector visuals hidden",
+            "wrist": "own near-field housing and connector visuals hidden in accurate capture",
             "default_capture_strategy": (
-                "split_head_wrist_render_groups"
+                "separate_head_left_right_render_groups"
                 if CAMERA_PROFILE_NAME == DEFAULT_CAMERA_PROFILE_NAME
                 else "single_shared_render_group"
             ),
@@ -475,6 +476,47 @@ def recording_camera_profile() -> dict[str, Any]:
     result["wrist"].pop("mount_pose_xyz_quat_wxyz_by_side", None)
     result["wrist"].pop("palm_distance_scale_vs_legacy", None)
     return result
+
+
+WRIST_MASK_BY_SENSOR = {
+    "head_camera": False,
+    "wrist_left_camera": "left",
+    "wrist_right_camera": "right",
+}
+
+# Match the hardware's own visual subtree. Other articulated links can be
+# nested beneath link 7 and carry their own visuals farther down the hierarchy.
+_WRIST_HARDWARE_VISUAL = re.compile(
+    r"/(?:link7_(?:left|right)|rokae_link7|attachment_(?:left|right)|"
+    r"(?:left|right)_wrist_fisheye_mount)[^/]*/[^/]*visual"
+)
+
+
+def capture_with_wrist_visibility(specs, capture_group, set_hidden, *, accurate, deferred=False):
+    """Capture views with their own wrist mask, or share a pass for preview."""
+    if deferred:
+        capture_group(specs)
+    elif accurate:
+        try:
+            for spec in specs:
+                set_hidden(WRIST_MASK_BY_SENSOR[spec[0]])
+                capture_group((spec,))
+        finally:
+            set_hidden(False)
+    else:
+        set_hidden(True)
+        capture_group(specs)
+
+
+def _wrist_side(path: str) -> str | None:
+    # Prefer the nearest named link or mount. USD importers may suffix its name with an index.
+    for component in reversed(path.split("/")):
+        # Native stages also use LeftRobot/RightRobot above unqualified rokae_link7 visuals.
+        component = re.sub(r"([a-z])([A-Z])", r"\1_\2", component).lower()
+        for word in re.split(r"[^a-z0-9]+", component):
+            if word in ("left", "right"):
+                return word
+    return None
 
 
 def wrist_camera_obstruction_paths(
@@ -503,18 +545,7 @@ def wrist_camera_obstruction_paths(
                 )
                 and "visual" in path
             )
-            or (
-                (
-                    "link7_left" in path
-                    or "link7_right" in path
-                    or "rokae_link7" in path
-                )
-                and "visual" in path
-            )
-            or path.endswith("/attachment_left/visuals")
-            or path.endswith("/attachment_right/visuals")
-            or path.endswith("/left_wrist_fisheye_mount/visuals")
-            or path.endswith("/right_wrist_fisheye_mount/visuals")
+            or _WRIST_HARDWARE_VISUAL.search(path) is not None
         )
         if not is_wrist_obstruction:
             continue
@@ -568,13 +599,19 @@ def wrist_obstruction_visibility_records(
 def set_wrist_obstructions_hidden(
     stage,
     records: tuple[tuple[str, Any], ...],
-    hidden: bool,
+    hidden: bool | str,
 ) -> None:
+    """False restores the stage, a side hides its own hardware, True selects the legacy shared mask."""
     from pxr import UsdGeom
 
+    if hidden not in (False, True, "left", "right"):
+        raise ValueError(f"Unknown wrist visibility mode {hidden!r}")
     for path, original in records:
         prim = stage.GetPrimAtPath(path)
         if not prim.IsValid():
             continue
         visibility = UsdGeom.Imageable(prim).GetVisibilityAttr()
-        visibility.Set(UsdGeom.Tokens.invisible if hidden else original)
+        hide_prim = hidden is True or (isinstance(hidden, str) and _wrist_side(path) == hidden)
+        desired = UsdGeom.Tokens.invisible if hide_prim else original
+        if visibility.Get() != desired:
+            visibility.Set(desired)

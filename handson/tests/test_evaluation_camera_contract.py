@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from handson.sim.isaaclab import calibrated_cameras, compat
+from handson.evaluation.cameras import capture_split_views
 
 
 @pytest.fixture(params=[False, True], ids=['lab2-wxyz', 'lab3-xyzw'])
@@ -51,6 +52,42 @@ def configuration(sensor):
         spawn=SimpleNamespace(vertical_aperture=20.955, clipping_range=(0.1, 10.0)),
         offset=SimpleNamespace(),
     )
+
+
+def test_evaluation_capture_hides_only_the_wrist_side_being_captured():
+    class Settings:
+        def __init__(self):
+            self.values = {"/rtx/post/tonemap/filmIso": 100.0}
+
+        def get(self, key):
+            return self.values.get(key)
+
+        def set(self, key, value):
+            self.values[key] = value
+
+    settings = Settings()
+    visibility = []
+    photometry = {
+        "camera_shutter": 1 / 60,
+        "f_number": 4.0,
+        "film_iso_by_sensor": {
+            "head_camera": 100,
+            "wrist_left_camera": 200,
+            "wrist_right_camera": 300,
+        },
+    }
+
+    images, receipt = capture_split_views(
+        lambda role: np.full((2, 2, 3), len(role), dtype=np.uint8),
+        visibility.append,
+        settings,
+        photometry,
+    )
+
+    assert visibility == [False, "left", "right", False]
+    assert [entry["hidden_wrist_side"] for entry in receipt] == [None, "left", "right"]
+    assert list(images) == ["main", "wrist_left", "wrist_right"]
+    assert settings.get("/rtx/post/tonemap/filmIso") == 100.0
 
 
 def test_all_three_camera_projections_match_frozen_contract(camera_type):

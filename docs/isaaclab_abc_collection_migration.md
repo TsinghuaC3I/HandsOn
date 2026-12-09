@@ -131,8 +131,9 @@ point and native OpenCV pinhole distortion schema. Both wrist sensors render
 848×480 with side-specific rectified intrinsics and calibrated palm-relative
 poses. Do not apply fisheye rectification to wrist frames again.
 
-Each camera has its own exposure and capture pass. Only visual obstructions
-are hidden for wrist capture; contact geometry is unchanged. See
+Each camera has its own exposure and capture pass. In accurate capture mode
+the head camera sees both wrists. Each wrist camera hides its own near-field
+hardware and retains the opposite wrist in its original visibility state. See
 [Default rendering](rendering.md) for asset checks and appearance behavior.
 
 C06's `photograph_target_region_visual` is removed only from the generated

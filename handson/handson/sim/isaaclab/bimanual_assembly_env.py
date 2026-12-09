@@ -73,6 +73,7 @@ from .recording_cameras import (
     WRIST_RECORDING_CAMERA_MOUNT_POSES,
     WRIST_RECORDING_CAMERA_OUTPUT_SIZE,
     recording_camera_profile,
+    WRIST_MASK_BY_SENSOR,
     set_wrist_obstructions_hidden,
     wrist_obstruction_visibility_records,
 )
@@ -632,7 +633,7 @@ class BimanualAssemblyIsaacLabEnv(BimanualRuntimeSupport, gym.Env):
                 flush=True,
             )
         self._wrist_obstruction_visibility: tuple[tuple[str, Any], ...] | None = None
-        self._wrist_obstructions_hidden: bool | None = None
+        self._wrist_obstructions_hidden: bool | str | None = None
         self._recording_camera_pose_cache: dict[str, np.ndarray] = {}
         self.recording_camera_profile = recording_camera_profile()
         self._accurate_camera_visibility = _bool_env(
@@ -3523,11 +3524,10 @@ class BimanualAssemblyIsaacLabEnv(BimanualRuntimeSupport, gym.Env):
         task_name = str(getattr(self, "task_name", "")).strip().lower()
         return task_name in BENCHMARK_TASKS or task_name.startswith(("b320_", "bench320_"))
 
-    def _set_wrist_obstructions_hidden(self, hidden: bool) -> None:
+    def _set_wrist_obstructions_hidden(self, hidden: bool | str) -> None:
         if self._stage is None:
             return
-        hidden = bool(hidden)
-        if self._wrist_obstructions_hidden is hidden:
+        if self._wrist_obstructions_hidden == hidden:
             return
         if self._wrist_obstruction_visibility is None:
             self._wrist_obstruction_visibility = (
@@ -5290,11 +5290,11 @@ class BimanualAssemblyIsaacLabEnv(BimanualRuntimeSupport, gym.Env):
                         "ego",
                     )
 
-                    self._set_wrist_obstructions_hidden(True)
                     for name, fallback_key in (
                         ("wrist_left_camera", "wrist_left"),
                         ("wrist_right_camera", "wrist_right"),
                     ):
+                        self._set_wrist_obstructions_hidden(WRIST_MASK_BY_SENSOR[name])
                         configure_exposure(name)
                         self._sim.render()
                         self._scene[name].update(self._control_dt, force_recompute=True)

@@ -56,6 +56,7 @@ from .runtime_display import (
     isaac_kit_args,
 )
 from .recording_cameras import (
+    capture_with_wrist_visibility,
     HEAD_RECORDING_CAMERA_EYE,
     HEAD_RECORDING_CAMERA_FOVY_DEG,
     HEAD_RECORDING_CAMERA_QUAT_WXYZ_OPENGL,
@@ -16831,7 +16832,7 @@ class HandsOnABCIsaacLabEnv(CollectionRuntimeSupport, BimanualAssemblyIsaacLabEn
                 self._isaac_warnings.append(message)
                 print(f"[HandsOn/IsaacLab] {message}", flush=True)
 
-    def _set_wrist_obstructions_hidden(self, hidden: bool) -> None:
+    def _set_wrist_obstructions_hidden(self, hidden: bool | str) -> None:
         if self._stage is None:
             return
         if self._wrist_obstruction_visibility is None:
@@ -22524,40 +22525,43 @@ class HandsOnABCIsaacLabEnv(CollectionRuntimeSupport, BimanualAssemblyIsaacLabEn
                 self._sim.render()
         if self._sim is not None and self._cameras:
             self._update_recording_cameras()
-            if not self._deferred_arm_render:
-                # A stable visibility set is shared by the viewport and all
-                # recording cameras. Per-camera visibility switching polluted
-                # RTX/DLSS temporal history and required four render passes.
-                self._set_wrist_obstructions_hidden(True)
             camera_specs = (
                 ("head_camera", "ego"),
                 ("wrist_left_camera", "wrist_left"),
                 ("wrist_right_camera", "wrist_right"),
             )
-            accumulated: dict[str, np.ndarray] = {}
-            for _ in range(self._render_accumulation_passes):
-                self._sim.render()
-                for name, fallback_key in camera_specs:
-                    camera = self._cameras.get(name)
-                    if camera is None:
-                        continue
-                    camera.update(self._control_dt)
-                    frame = self._camera_rgb_frame(name, fallback_key)
-                    if self._render_accumulation_passes == 1:
-                        frames[name] = frame
-                    else:
-                        sample = frame.astype(np.float32)
-                        if name in accumulated:
-                            accumulated[name] += sample
+
+            def capture_specs(specs):
+                accumulated: dict[str, np.ndarray] = {}
+                for _ in range(self._render_accumulation_passes):
+                    self._sim.render()
+                    for name, fallback_key in specs:
+                        camera = self._cameras.get(name)
+                        if camera is None:
+                            continue
+                        camera.update(self._control_dt)
+                        frame = self._camera_rgb_frame(name, fallback_key)
+                        if self._render_accumulation_passes == 1:
+                            frames[name] = frame
                         else:
-                            accumulated[name] = sample
-            if self._render_accumulation_passes > 1:
-                for name, total in accumulated.items():
-                    frames[name] = np.clip(
-                        np.rint(total / float(self._render_accumulation_passes)),
-                        0,
-                        255,
-                    ).astype(np.uint8)
+                            sample = frame.astype(np.float32)
+                            if name in accumulated:
+                                accumulated[name] += sample
+                            else:
+                                accumulated[name] = sample
+                if self._render_accumulation_passes > 1:
+                    for name, total in accumulated.items():
+                        frames[name] = np.clip(
+                            np.rint(total / float(self._render_accumulation_passes)),
+                            0,
+                            255,
+                        ).astype(np.uint8)
+
+            capture_with_wrist_visibility(
+                camera_specs, capture_specs, self._set_wrist_obstructions_hidden,
+                accurate=self._accurate_camera_visibility,
+                deferred=self._deferred_arm_render,
+            )
         for name, fallback_key in (
             ("head_camera", "ego"),
             ("wrist_left_camera", "wrist_left"),

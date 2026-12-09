@@ -577,9 +577,10 @@ class BimanualAssemblyIsaacLabEnv(BimanualRuntimeSupport, gym.Env):
         self._arm_pose_filters: dict[str, dict[str, np.ndarray] | None] = {"right": None, "left": None}
         self._isaac_warnings: list[str] = []
         self._wrist_obstruction_visibility: tuple[tuple[str, Any], ...] | None = None
-        self._wrist_obstructions_hidden: bool | None = None
+        self._wrist_obstructions_hidden: bool | str | None = None
         self._recording_camera_pose_cache: dict[str, np.ndarray] = {}
         self.recording_camera_profile = recording_camera_profile()
+        self._accurate_camera_visibility = _bool_env("HANDSON_ISAACSIM_ACCURATE_CAMERA_VISIBILITY", True)
         self._hand_target_control = True
         self._timeline = None
         self._timeline_pause_subscription = None
@@ -2951,11 +2952,10 @@ class BimanualAssemblyIsaacLabEnv(BimanualRuntimeSupport, gym.Env):
         task_name = str(getattr(self, "task_name", "")).strip().lower()
         return task_name.startswith(("b320_", "bench320_"))
 
-    def _set_wrist_obstructions_hidden(self, hidden: bool) -> None:
+    def _set_wrist_obstructions_hidden(self, hidden: bool | str) -> None:
         if self._stage is None:
             return
-        hidden = bool(hidden)
-        if self._wrist_obstructions_hidden is hidden:
+        if self._wrist_obstructions_hidden == hidden:
             return
         if self._wrist_obstruction_visibility is None:
             self._wrist_obstruction_visibility = (

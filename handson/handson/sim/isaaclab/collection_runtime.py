@@ -13,6 +13,8 @@ from pathlib import Path
 from typing import Any, Mapping
 import xml.etree.ElementTree as ET
 
+from .recording_cameras import capture_with_wrist_visibility
+
 import numpy as np
 
 
@@ -2318,34 +2320,26 @@ class CollectionRuntimeSupport:
         frames: dict[str, np.ndarray] = {}
         if self._sim is not None and self._cameras:
             self._update_recording_cameras()
-            if self._deferred_arm_render:
+            camera_specs = (
+                ("head_camera", "ego"),
+                ("wrist_left_camera", "wrist_left"),
+                ("wrist_right_camera", "wrist_right"),
+            )
+
+            def capture_specs(specs):
                 self._sim.render()
-                for name, fallback_key in (
-                    ("head_camera", "ego"),
-                    ("wrist_left_camera", "wrist_left"),
-                    ("wrist_right_camera", "wrist_right"),
-                ):
+                for name, fallback_key in specs:
                     camera = self._cameras.get(name)
                     if camera is None:
                         continue
                     camera.update(self._control_dt)
                     frames[name] = self._camera_rgb_frame(name, fallback_key)
-            else:
-                # A stable visibility set is shared by the viewport and all
-                # recording cameras. Per-camera visibility switching polluted
-                # RTX/DLSS temporal history and required four render passes.
-                self._set_wrist_obstructions_hidden(True)
-                self._sim.render()
-                for name, fallback_key in (
-                    ("head_camera", "ego"),
-                    ("wrist_left_camera", "wrist_left"),
-                    ("wrist_right_camera", "wrist_right"),
-                ):
-                    camera = self._cameras.get(name)
-                    if camera is None:
-                        continue
-                    camera.update(self._control_dt)
-                    frames[name] = self._camera_rgb_frame(name, fallback_key)
+
+            capture_with_wrist_visibility(
+                camera_specs, capture_specs, self._set_wrist_obstructions_hidden,
+                accurate=self._accurate_camera_visibility,
+                deferred=self._deferred_arm_render,
+            )
         for name, fallback_key in (
             ("head_camera", "ego"),
             ("wrist_left_camera", "wrist_left"),
