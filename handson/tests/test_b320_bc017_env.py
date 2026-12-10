@@ -652,3 +652,90 @@ def test_bc017_study_composes_after_physics_and_is_reported_render_only() -> Non
         }
     finally:
         env.close()
+
+
+def test_bc017_newton_drawer_collider_override_rewrites_six_sdf_bodies(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sys
+    import types
+
+    from handson.sim.isaaclab.b320_bc017_env import (
+        _BC017_NEWTON_DRAWER_COLLIDER_POLICY,
+        _author_bc017_newton_drawer_convex_colliders,
+    )
+    from handson.sim.isaaclab.b320_bc017_scene import BC017_ASSET_ROOT_PATH
+
+    class FakeAttr:
+        def __init__(self, value: str) -> None:
+            self._value = value
+
+        def IsValid(self) -> bool:
+            return True
+
+        def Get(self) -> str:
+            return self._value
+
+        def Set(self, value: str) -> None:
+            self._value = value
+
+    class FakePrim:
+        def __init__(self, path: str, approx: str | None = None) -> None:
+            self.path = path
+            self._attrs = (
+                {"physics:approximation": FakeAttr(approx)}
+                if approx is not None
+                else {}
+            )
+            self._custom_data: dict[str, object] = {}
+
+        def IsValid(self) -> bool:
+            return True
+
+        def GetAttribute(self, name: str):
+            return self._attrs.get(name)
+
+        def SetCustomDataByKey(self, key: str, value: object) -> None:
+            self._custom_data[key] = value
+
+        def GetCustomDataByKey(self, key: str):
+            return self._custom_data.get(key)
+
+    root = FakePrim(BC017_ASSET_ROOT_PATH)
+    drawer_prims = [
+        FakePrim(f"{BC017_ASSET_ROOT_PATH}/drawer_{i:02d}_body_sdf", "sdf")
+        for i in range(1, 7)
+    ]
+    handle = FakePrim(f"{BC017_ASSET_ROOT_PATH}/handle_01", "convexHull")
+    all_prims = [root, *drawer_prims, handle]
+
+    class FakeStage:
+        def GetPrimAtPath(self, path: str):
+            return root if path == BC017_ASSET_ROOT_PATH else None
+
+    fake_usd = types.SimpleNamespace(PrimRange=lambda _root: list(all_prims))
+    fake_pxr = types.SimpleNamespace(Usd=fake_usd)
+    monkeypatch.setitem(sys.modules, "pxr", fake_pxr)
+
+    authored = _author_bc017_newton_drawer_convex_colliders(FakeStage())
+    assert authored == 6
+    for prim in drawer_prims:
+        assert prim.GetAttribute("physics:approximation").Get() == "convexHull"
+        assert (
+            prim.GetCustomDataByKey("handson:newtonDrawerColliderPolicy")
+            == _BC017_NEWTON_DRAWER_COLLIDER_POLICY
+        )
+    assert handle.GetAttribute("physics:approximation").Get() == "convexHull"
+    assert handle.GetCustomDataByKey("handson:newtonDrawerColliderPolicy") is None
+
+    env = _env()
+    try:
+        assert env._configure_task_specific_pre_physx() is False
+    finally:
+        env.close()
+
+    source = inspect.getsource(
+        HandsOnB320BC017IsaacLabEnv._configure_task_specific_pre_physx
+    )
+    assert "_author_bc017_newton_drawer_convex_colliders" in source
+    assert 'self._physics_backend != "newton"' in source
