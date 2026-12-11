@@ -327,14 +327,20 @@ replay implementation. These names differ from the public evaluator's `t01`
 through `t50` names; the entry reads the correct source task from metadata.
 GitHub's `scripts/newton_wuji2/visuals/` provides the released appearance code.
 
-The preparation step relocates texture/MDL paths and records the resulting
+The preparation step uses Git to apply the per-camera wrist visibility fix to
+the pinned runtime, relocates texture/MDL paths and records the patch and asset
 hashes in `PORTABLE_RUNTIME.json`. It requires the exact validated
 `OmniSurface.mdl` hash, changes no geometry or numeric material parameters,
 and never edits the input episode. `HANDSON_OMNISURFACE_MDL` may point to the
 installed Kit shader when its standard location cannot be discovered.
 
 The renderer uses the acceptance sample's **V16 scene, 128 samples per pixel,
-path tracing, OptiX denoising and separate head/wrist visibility groups**.
+path tracing and OptiX denoising**. The head camera shows hardware on both
+wrists. Each wrist camera hides its own near-field hardware and shows the
+opposite wrist, including its link-7 shell, adapter and camera mount. The
+published T03 reference videos used a shared wrist mask that also hid these
+parts on the opposite arm. Use a new output directory when rerendering an
+episode previously captured with that mask.
 The main camera produces **640×640** frames; the left and right wrist cameras
 each produce **848×480**, all at **30 fps**. These are this replay profile's
 dimensions, distinct from the 854×480 front stream in the PhysX paper corpus.

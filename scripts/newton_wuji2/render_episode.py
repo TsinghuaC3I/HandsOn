@@ -59,7 +59,8 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     identity = {'source_archive_sha256': sha(source / 'replay.zarr.zip'),
                 'source_episode_id': source.name, 'source_frames': meta['step_count'],
-                'fps': meta['data_fps'], 'spp': args.spp, 'max_frames': args.max_frames}
+                'fps': meta['data_fps'], 'spp': args.spp, 'max_frames': args.max_frames,
+                'wrist_visibility_patch_sha256': sha(Path(__file__).with_name('wrist_visibility.patch'))}
     identity_path = output / 'SOURCE.json'
     if identity_path.exists() and json.loads(identity_path.read_text()) != identity:
         raise RuntimeError('Output belongs to a different source or rendering configuration')

@@ -34,7 +34,9 @@ def replay(actions,initial_state,recorded_states,*args,**kwargs):
         'manifest_sha256':sha(root/'assets'/os.environ['WUJI2_VISUAL_BUNDLE']/'manifest.json'),
         'cloth_profile_sha256':sha(root/os.environ['WUJI2_CLOTH_PROFILE']),
         'cloth_module_sha256':sha(root/(os.environ['WUJI2_CLOTH_MODULE']+'.py')),
-        'checkpoint_code_sha256':sha(__file__),'V16_spp':int(os.environ['DEXJOCO_V16_PREVIEW_SPP']),'frames':frames,'fps':30}
+        'checkpoint_code_sha256':sha(__file__),
+        'wrist_visibility_patch_sha256':sha(Path(__file__).with_name('wrist_visibility.patch')),
+        'V16_spp':int(os.environ['DEXJOCO_V16_PREVIEW_SPP']),'frames':frames,'fps':30}
     identity=checkpoint/'CONTRACT.json'
     if identity.exists():assert json.loads(identity.read_text())==contract
     else:atomic_json(identity,contract)

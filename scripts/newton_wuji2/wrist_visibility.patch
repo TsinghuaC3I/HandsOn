@@ -1,0 +1,262 @@
+--- a/source/dexjoco/dexjoco/sim/isaaclab/recording_cameras.py
++++ b/source/dexjoco/dexjoco/sim/isaaclab/recording_cameras.py
+@@ -4,6 +4,7 @@
+ 
+ import math
+ import os
++import re
+ import warnings
+ from typing import Any
+ 
+@@ -463,15 +464,56 @@
+                 if CAMERA_PROFILE_NAME == REAL_V1_CAMERA_PROFILE_NAME
+                 else "shared low-latency obstruction mask"
+             ),
+-            "wrist": "near-field camera housing and connector visuals hidden",
++            "wrist": "own near-field housing and connector visuals hidden in accurate capture",
+             "default_capture_strategy": (
+-                "split_head_wrist_render_groups"
++                "separate_head_left_right_render_groups"
+                 if CAMERA_PROFILE_NAME == REAL_V1_CAMERA_PROFILE_NAME
+                 else "single_shared_render_group"
+             ),
+             "override_env": "DEXJOCO_ISAACSIM_ACCURATE_CAMERA_VISIBILITY",
+         },
+     }
++
++
++WRIST_MASK_BY_SENSOR = {
++    "head_camera": False,
++    "wrist_left_camera": "left",
++    "wrist_right_camera": "right",
++}
++
++# Match the hardware's own visual subtree. Other articulated links can be
++# nested beneath link 7 and carry their own visuals farther down the hierarchy.
++_WRIST_HARDWARE_VISUAL = re.compile(
++    r"/(?:link7_(?:left|right)|rokae_link7|attachment_(?:left|right)|"
++    r"(?:left|right)_wrist_fisheye_mount)[^/]*/[^/]*visual"
++)
++
++
++def capture_with_wrist_visibility(specs, capture_group, set_hidden, *, accurate, deferred=False):
++    """Capture views with their own wrist mask, or share a pass for preview."""
++    if deferred:
++        capture_group(specs)
++    elif accurate:
++        try:
++            for spec in specs:
++                set_hidden(WRIST_MASK_BY_SENSOR[spec[0]])
++                capture_group((spec,))
++        finally:
++            set_hidden(False)
++    else:
++        set_hidden(True)
++        capture_group(specs)
++
++
++def _wrist_side(path: str) -> str | None:
++    # Prefer the nearest named link or mount. USD importers may suffix its name with an index.
++    for component in reversed(path.split("/")):
++        # Native stages also use LeftRobot/RightRobot above unqualified rokae_link7 visuals.
++        component = re.sub(r"([a-z])([A-Z])", r"\1_\2", component).lower()
++        for word in re.split(r"[^a-z0-9]+", component):
++            if word in ("left", "right"):
++                return word
++    return None
+ 
+ 
+ def wrist_camera_obstruction_paths(
+@@ -500,18 +542,7 @@
+                 )
+                 and "visual" in path
+             )
+-            or (
+-                (
+-                    "link7_left" in path
+-                    or "link7_right" in path
+-                    or "rokae_link7" in path
+-                )
+-                and "visual" in path
+-            )
+-            or path.endswith("/attachment_left/visuals")
+-            or path.endswith("/attachment_right/visuals")
+-            or path.endswith("/left_wrist_fisheye_mount/visuals")
+-            or path.endswith("/right_wrist_fisheye_mount/visuals")
++            or _WRIST_HARDWARE_VISUAL.search(path) is not None
+         )
+         if not is_wrist_obstruction:
+             continue
+@@ -565,13 +596,19 @@
+ def set_wrist_obstructions_hidden(
+     stage,
+     records: tuple[tuple[str, Any], ...],
+-    hidden: bool,
++    hidden: bool | str,
+ ) -> None:
++    """False restores the stage, a side hides its own hardware, True selects the legacy shared mask."""
+     from pxr import UsdGeom
+ 
++    if hidden not in (False, True, "left", "right"):
++        raise ValueError(f"Unknown wrist visibility mode {hidden!r}")
+     for path, original in records:
+         prim = stage.GetPrimAtPath(path)
+         if not prim.IsValid():
+             continue
+         visibility = UsdGeom.Imageable(prim).GetVisibilityAttr()
+-        visibility.Set(UsdGeom.Tokens.invisible if hidden else original)
++        hide_prim = hidden is True or (isinstance(hidden, str) and _wrist_side(path) == hidden)
++        desired = UsdGeom.Tokens.invisible if hide_prim else original
++        if visibility.Get() != desired:
++            visibility.Set(desired)
+--- a/source/dexjoco/dexjoco/sim/isaaclab/abc_collection_env.py
++++ b/source/dexjoco/dexjoco/sim/isaaclab/abc_collection_env.py
+@@ -111,6 +111,7 @@
+     focal_length_for_horizontal_fov,
+     focal_length_for_vertical_fov,
+     recording_camera_profile,
++    capture_with_wrist_visibility,
+     set_wrist_obstructions_hidden,
+     wrist_obstruction_visibility_records,
+ )
+@@ -25280,7 +25281,7 @@
+                 self._isaac_warnings.append(message)
+                 print(f"[DexJoCo/IsaacLab] {message}", flush=True)
+ 
+-    def _set_wrist_obstructions_hidden(self, hidden: bool) -> None:
++    def _set_wrist_obstructions_hidden(self, hidden: bool | str) -> None:
+         if self._stage is None:
+             return
+         if self._wrist_obstruction_visibility is None:
+@@ -34573,7 +34574,7 @@
+                         camera = self._cameras.get(name)
+                         if camera is None:
+                             continue
+-                        camera.update(self._control_dt)
++                        camera.update(self._control_dt, force_recompute=True)
+                         frame = self._camera_rgb_frame(name, fallback_key)
+                         if (
+                             self._render_accumulation_passes == 1
+@@ -34603,23 +34604,10 @@
+                             255,
+                         ).astype(np.uint8)
+ 
+-            if (
+-                self._accurate_camera_visibility
+-                and not self._deferred_arm_render
+-            ):
+-                try:
+-                    self._set_wrist_obstructions_hidden(False)
+-                    capture_specs(camera_specs[:1])
+-                    self._set_wrist_obstructions_hidden(True)
+-                    capture_specs(camera_specs[1:])
+-                finally:
+-                    self._set_wrist_obstructions_hidden(False)
+-            else:
+-                if not self._deferred_arm_render:
+-                    # The live/default path shares one stable visibility set
+-                    # across the viewport and every camera for low latency.
+-                    self._set_wrist_obstructions_hidden(True)
+-                capture_specs(camera_specs)
++            capture_with_wrist_visibility(
++                camera_specs, capture_specs, self._set_wrist_obstructions_hidden,
++                accurate=self._accurate_camera_visibility, deferred=self._deferred_arm_render,
++            )
+         for name, fallback_key in (
+             ("head_camera", "ego"),
+             ("wrist_left_camera", "wrist_left"),
+--- a/source/dexjoco/dexjoco/sim/isaaclab/bimanual_assembly_env.py
++++ b/source/dexjoco/dexjoco/sim/isaaclab/bimanual_assembly_env.py
+@@ -63,6 +63,7 @@
+     WRIST_RECORDING_CAMERA_MOUNT_POSES,
+     WRIST_RECORDING_CAMERA_OUTPUT_SIZE,
+     recording_camera_profile,
++    capture_with_wrist_visibility,
+     set_wrist_obstructions_hidden,
+     wrist_obstruction_visibility_records,
+ )
+@@ -575,7 +576,7 @@
+         self._arm_pose_filters: dict[str, dict[str, np.ndarray] | None] = {"right": None, "left": None}
+         self._isaac_warnings: list[str] = []
+         self._wrist_obstruction_visibility: tuple[tuple[str, Any], ...] | None = None
+-        self._wrist_obstructions_hidden: bool | None = None
++        self._wrist_obstructions_hidden: bool | str | None = None
+         self._recording_camera_pose_cache: dict[str, np.ndarray] = {}
+         self.recording_camera_profile = recording_camera_profile()
+         self._accurate_camera_visibility = _bool_env(
+@@ -3178,11 +3179,10 @@
+         task_name = str(getattr(self, "task_name", "")).strip().lower()
+         return task_name.startswith(("b320_", "bench320_"))
+ 
+-    def _set_wrist_obstructions_hidden(self, hidden: bool) -> None:
++    def _set_wrist_obstructions_hidden(self, hidden: bool | str) -> None:
+         if self._stage is None:
+             return
+-        hidden = bool(hidden)
+-        if self._wrist_obstructions_hidden is hidden:
++        if self._wrist_obstructions_hidden == hidden:
+             return
+         if self._wrist_obstruction_visibility is None:
+             self._wrist_obstruction_visibility = (
+@@ -4124,47 +4124,22 @@
+         frames: dict[str, np.ndarray] = {}
+         if self._sim is not None and self._scene is not None:
+             self._update_recording_cameras()
+-            if self._accurate_camera_visibility:
+-                # Preserve the wrist housings, adapters, and link-7 shells in
+-                # the head image, as on the physical platform.  The wrist
+-                # sensors still need those six near-field visual-only prims
+-                # hidden to avoid rendering from inside their own hardware.
+-                # Each group gets its own render after the visibility change;
+-                # offline callers can request additional static accumulation
+-                # passes around this method when required.
+-                try:
+-                    self._set_wrist_obstructions_hidden(False)
+-                    self._sim.render()
+-                    self._scene["head_camera"].update(self._control_dt)
+-                    frames["head_camera"] = self._camera_rgb_frame(
+-                        "head_camera",
+-                        "ego",
+-                    )
+-
+-                    self._set_wrist_obstructions_hidden(True)
+-                    self._sim.render()
+-                    for name, fallback_key in (
+-                        ("wrist_left_camera", "wrist_left"),
+-                        ("wrist_right_camera", "wrist_right"),
+-                    ):
+-                        self._scene[name].update(self._control_dt)
+-                        frames[name] = self._camera_rgb_frame(
+-                            name,
+-                            fallback_key,
+-                        )
+-                finally:
+-                    self._set_wrist_obstructions_hidden(False)
+-            else:
+-                # Keep the legacy profile's low-latency, single-render path.
+-                self._set_wrist_obstructions_hidden(True)
++            camera_specs = (
++                ("head_camera", "ego"),
++                ("wrist_left_camera", "wrist_left"),
++                ("wrist_right_camera", "wrist_right"),
++            )
++
++            def capture_specs(specs):
+                 self._sim.render()
+-                for name, fallback_key in (
+-                    ("head_camera", "ego"),
+-                    ("wrist_left_camera", "wrist_left"),
+-                    ("wrist_right_camera", "wrist_right"),
+-                ):
+-                    self._scene[name].update(self._control_dt)
++                for name, fallback_key in specs:
++                    self._scene[name].update(self._control_dt, force_recompute=True)
+                     frames[name] = self._camera_rgb_frame(name, fallback_key)
++
++            capture_with_wrist_visibility(
++                camera_specs, capture_specs, self._set_wrist_obstructions_hidden,
++                accurate=self._accurate_camera_visibility,
++            )
+ 
+         for name, fallback_key in (
+             ("head_camera", "ego"),
