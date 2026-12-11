@@ -6,9 +6,13 @@ from .contracts import require, write_new
 SENSORS = {"main": "head_camera", "wrist_left": "wrist_left_camera", "wrist_right": "wrist_right_camera"}
 
 def install_launcher(physics_backend="physx"):
-    """Keep RTX cameras enabled while native step remains physics-only."""
+    """Keep RTX cameras enabled and pin Kit/USD loading to a single CPU thread."""
+    import os
     from isaaclab.app import AppLauncher
+    os.environ["PXR_WORK_THREAD_LIMIT"] = "1"
+    os.environ["OPENBLAS_NUM_THREADS"] = "1"
     original = AppLauncher.__init__
+    original_create_app = getattr(AppLauncher, "_create_app", None)
     def launch(app, launcher_args=None, **kwargs):
         args = dict(vars(launcher_args) if hasattr(launcher_args, "__dict__") else launcher_args or {})
         args["enable_cameras"] = True
@@ -18,6 +22,11 @@ def install_launcher(physics_backend="physx"):
             pin_warp()
         return result
     AppLauncher.__init__ = launch
+    if original_create_app is not None:
+        def create_app(app, *args, **kwargs):
+            app._sim_app_config["limit_cpu_threads"] = 1
+            return original_create_app(app, *args, **kwargs)
+        AppLauncher._create_app = create_app
 
 def render_probe(env, job, output, number, seed, phase, capture, *, save_png=True, image_sink=None):
     """Capture the original six-pass per-view schedule without physics steps."""
@@ -70,6 +79,7 @@ def render_probe(env, job, output, number, seed, phase, capture, *, save_png=Tru
 
     textures = role_render_products(cameras)
     repairs = prepare_toggle_safe_annotators(cameras, textures)
+    canonicalize_stage_lights(env, textures)
     def capture_one(role):
         camera = cameras[SENSORS[role]]
         for other, texture in textures.items():
@@ -204,6 +214,87 @@ def camera_annotators(camera):
     if hasattr(camera, "_rep_registry"):
         return tuple(a for group in camera._rep_registry.values() for a in group)
     return tuple(camera._render_data.annotators.values())
+
+
+def canonicalize_stage_lights(env, textures):
+    """Register active USD lights in deterministic path order once per stage.
+
+    During initial scene load, RTX SceneDB ingests newly created USD lights in
+    a process-dependent order, permuting the GPU light table across fresh
+    processes. Deactivating active lights, flushing SceneDB with one render
+    tick, and re-activating them one by one in sorted prim-path order
+    establishes a deterministic light table without modifying physics or
+    authored USD light attributes.
+    """
+    stage = getattr(env, "_stage", None)
+    if stage is None or getattr(env, "_sim", None) is None:
+        return
+    from pxr import Usd, UsdLux
+
+    light_prims = sorted(
+        (p for p in Usd.PrimRange.Stage(stage) if p.HasAPI(UsdLux.LightAPI) and p.IsActive()),
+        key=lambda p: str(p.GetPath()),
+    )
+    key = (stage.GetRootLayer().identifier, tuple(str(p.GetPath()) for p in light_prims))
+    if getattr(env, "_canonical_light_table_key", None) == key:
+        return
+    prev_enabled = {role: bool(tex.get_updates_enabled()) for role, tex in textures.items()}
+    try:
+        for tex in textures.values():
+            tex.set_updates_enabled(False)
+        for prim in light_prims:
+            prim.SetActive(False)
+        env._sim.render()
+        for prim in light_prims:
+            prim.SetActive(True)
+            env._sim.render()
+        if getattr(env, "_path_tracing_capture", False):
+            register_room_domes(env, textures["main"], light_prims)
+    finally:
+        for prim in light_prims:
+            if not prim.IsActive():
+                prim.SetActive(True)
+        for role, tex in textures.items():
+            tex.set_updates_enabled(prev_enabled[role])
+    env._canonical_light_table_key = key
+
+
+def register_room_domes(env, main_texture, lights):
+    """Resolve competing inherited dome backgrounds under the shared room rig."""
+    from pxr import UsdLux
+    from ..sim.isaaclab import room_appearance
+
+    report = getattr(env, "default_appearance_report", None) or {}
+    inherited = set(report.get("room", {}).get("inherited_lights_disabled", ()))
+    domes = [prim for prim in lights if prim.IsA(UsdLux.DomeLight)]
+    dark = [prim for prim in domes if str(prim.GetPath()) in inherited]
+    ambient = env._stage.GetPrimAtPath(room_appearance.ROOT + "/Lights/Ambient")
+    # Re-registering a single inherited dome and the room dome changed serial
+    # reference images. The reproduced race involves multiple inherited domes.
+    if len(dark) < 2 or ambient not in domes or len(dark) + 1 != len(domes):
+        return
+
+    # With a disabled render product the light updates can reach RTX together.
+    # Three render ticks between insertions register the competing domes in a
+    # fixed order without altering intensities, materials, or path-tracing settings.
+    def flush():
+        for _ in range(3):
+            env._sim.render()
+
+    main_texture.set_updates_enabled(True)
+    order = [*dark, ambient]
+    try:
+        for prim in order:
+            prim.SetActive(False)
+        flush()
+        for prim in order:
+            prim.SetActive(True)
+            flush()
+    finally:
+        for prim in order:
+            if not prim.IsActive():
+                prim.SetActive(True)
+
 
 def prepare_toggle_safe_annotators(cameras, textures):
     """Bind annotators while their HydraTexture is disabled, once per binding.

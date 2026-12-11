@@ -37,6 +37,7 @@ def verify(stage, receipt):
     assert settings.get("/rtx/rendermode") == "PathTracing"
     assert settings.get("/rtx/pathtracing/spp") == receipt["profile"]["spp"]
     assert settings.get("/rtx/pathtracing/totalSpp") == receipt["profile"]["spp"]
+    assert settings.get("/rtx/pathtracing/cached/enabled") is False
     return {"state_signature": signature, "bindings_unchanged": True, "pathtracing_spp": receipt["profile"]["spp"]}
 
 
@@ -387,6 +388,7 @@ def apply(stage, cameras, profile, assets, *, table_required=True):
     for key in ("spp", "totalSpp", "clampSpp"):
         settings.set("/rtx/pathtracing/"+key, cfg["spp"])
     settings.set("/rtx/pathtracing/maxBounces", 8)
+    settings.set("/rtx/pathtracing/cached/enabled", False)
     settings.set("/rtx/pathtracing/optixDenoiser/temporalMode/enabled", False)
     settings.set("/rtx/post/histogram/enabled", False)
     settings.set("/rtx/post/tonemap/autoExposure/enabled", False)
