@@ -34,6 +34,7 @@ visual and goal-preserving prompt randomization.
 </p>
 
 > 📦 **Dataset releases:** The paper corpus contains **18,000 PhysX/Wuji1 demonstrations**.
+> [Per-frame object and robot states](scripts/physx_wuji1/README.md) are available for every paper episode.
 > Two Newton releases add **10,000 raw trajectories each** for
 > [Wuji Hand 2](docs/newton-wuji2-dataset.md) and
 > [Sharpa Wave W02](scripts/newton_sharpa_w02/README.md).
@@ -48,6 +49,7 @@ visual and goal-preserving prompt randomization.
 
 ## 📰 News
 
+- **2026-12-12 — PhysX/Wuji1 privileged states.** [Download recorded poses, velocities and joint states](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/physx_wuji1_states) for 6,053,555 frames. The [three-view RGB-D tool](scripts/physx_wuji1/README.md) reconstructs selected frames from measured states and checks them against the original videos.
 - **2026-12-12 — GPT-6.3 Astra results.** The zero-shot `move_eef` controller succeeded on 110 of 660 trials (16.7%) with a 100-call budget per trial. See the [results and protocol](docs/gpt63-astra-results.md).
 - **2026-12-12 — Newton visual replay for all 50 Core tasks.** [Wuji Hand 2](docs/newton-wuji2-dataset.md#render-the-three-camera-videos) and [Sharpa Wave W02](scripts/newton_sharpa_w02/README.md#render) now use the same HandsOn task scenes and calibrated cameras. Each wrist camera keeps the opposite wrist visible. See the [per-task checks and occlusion notes](scripts/newton_render/README.md).
 - **2026-12-12 — ROKAE AR5 + Sharpa Wave W02.** Released [10,000 raw Newton trajectories](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/newton_sharpa_w02) recorded with SolverSteel at 30 Hz. See the [three-view renderer](scripts/newton_sharpa_w02/README.md) and [folding fan example](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/newton_sharpa_w02/examples/task48).
@@ -73,6 +75,7 @@ visual and goal-preserving prompt randomization.
 | [Newton + Wuji2 trajectories](docs/newton-wuji2-dataset.md) | 10,000 raw trajectories from 50 tasks, three-view rendering, and [recording-era Newton physical replay](docs/newton-wuji2-dataset.md#physical-replay) |
 | [Newton + Sharpa Wave W02 trajectories](scripts/newton_sharpa_w02/README.md) | Download one shard, prepare W02 visuals and render recorded poses in the HandsOn scene. See [task coverage](scripts/newton_sharpa_w02/README.md#coverage). |
 | [Expert replay](docs/expert-replay.md) | Replaying released expert episodes, with tested scope and limits |
+| [PhysX/Wuji1 states and RGB-D](scripts/physx_wuji1/README.md) | Read a pose by public episode and frame, reconstruct three views, and compare with the original videos |
 | [Leaderboard](docs/leaderboard.md) · [submission guide](leaderboard/README.md) | The unified table, its protocol and how to submit |
 
 ## 🗂️ Repository layout
@@ -241,6 +244,7 @@ Each Newton release has its own selection manifest and rendering instructions.
 | Backend | Release status | Contents |
 |---|---|---|
 | **PhysX** | Released: [`HandsOn-Datasets`](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets) | 18,000 curated trajectories (15,178 train / 2,822 validation), in LeRobot v2.1 format |
+| **PhysX/Wuji1 supplement** | [Privileged states](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/physx_wuji1_states) | The same 18,000 episodes with per-frame object and robot states, [RGB-D samples and rendering instructions](scripts/physx_wuji1/README.md) |
 | **Newton + Wuji2** | Released: [`newton_wuji2/`](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/newton_wuji2) | 10,000 raw trajectories, shortest 200 per Core task; [three-view rendering](docs/newton-wuji2-dataset.md) |
 | **Newton + Sharpa Wave W02** | Released: [`newton_sharpa_w02/`](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/newton_sharpa_w02) | 10,000 raw SolverSteel trajectories, 5,439,036 steps at 30 Hz. [Download and visual replay](scripts/newton_sharpa_w02/README.md) |
 
@@ -252,7 +256,7 @@ provenance manifests used for the manuscript's checksums.
 ```bash
 pip install "huggingface_hub[cli]"
 hf download Cyan666/HandsOn-Datasets --repo-type=dataset --local-dir ./handson-data \
-  --exclude "newton_wuji2/*" "newton_sharpa_w02/*"
+  --exclude "newton_wuji2/*" "newton_sharpa_w02/*" "physx_wuji1_states/*"
 ```
 
 `meta/info.json` describes the feature schema; `code/training_reader.py`

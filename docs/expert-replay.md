@@ -1,5 +1,12 @@
 # Replaying a released expert episode
 
+For object poses or depth paired with video frames, see the
+[PhysX/Wuji1 state reader and RGB-D renderer](../scripts/physx_wuji1/README.md).
+The [separate state supplement](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/physx_wuji1_states)
+uses public episode and frame indices across all 18,000 recordings.
+It stores measured pre-action values. The command replay below restores
+the initial scene once and lets subsequent states evolve under physics.
+
 An EEF52 state contains measured palm poses and finger joints. It does not
 contain object poses, velocities, full robot/controller state, or task history.
 Likewise, a seed identifies a random draw only within the corresponding task
@@ -134,7 +141,8 @@ errors. Exact historical-state reproduction remains uncertified.
 
 ## Other episodes and evaluation
 
-Only `e015401` and `e013673` currently have packaged, simulator-tested entries.
+Only `e015401` and `e013673` currently have packaged, simulator-tested entries
+for the `python -m handson.replay` command.
 Other episodes require their own initial object/robot/controller/task state and
 their recorded layout. Do not reuse this bundle for another episode or infer
 that all 18,000 demonstrations already support this command. The additional
