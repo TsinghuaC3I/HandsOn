@@ -48,6 +48,7 @@ visual and goal-preserving prompt randomization.
 
 ## 📰 News
 
+- **2026-12-12 — Newton visual replay for all 50 Core tasks.** [Wuji Hand 2](docs/newton-wuji2-dataset.md#render-the-three-camera-videos) and [Sharpa Wave W02](scripts/newton_sharpa_w02/README.md#render) now use the same HandsOn task scenes and calibrated cameras. Each wrist camera keeps the opposite wrist visible. See the [per-task checks and occlusion notes](scripts/newton_render/README.md).
 - **2026-12-12 — ROKAE AR5 + Sharpa Wave W02.** Released [10,000 raw Newton trajectories](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/newton_sharpa_w02) recorded with SolverSteel at 30 Hz. See the [three-view renderer](scripts/newton_sharpa_w02/README.md) and [folding fan example](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/newton_sharpa_w02/examples/task48).
 - **2026-12-06 — First community leaderboard entry.** [GigaWorld-Policy-0.6](leaderboard/submissions/20261204_gigaai_gigaworld-policy-0.6) from GigaAI Team joins the [leaderboard](https://llltttwww.github.io/HandsOn-website/leaderboard.html) with 23.4% overall success.
 - **2026-11-28 — GPT-6.2 Astra results.** Zero-shot with `move_eef` and a 100-call budget: 51/660 (7.7%) overall; [results and protocol](docs/gpt62-astra-results.md).

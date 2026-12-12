@@ -131,7 +131,7 @@ def dorsal_ring():
     return trimesh.Trimesh(vertices, f % len(vertices), process=False)
 
 
-def install(stage, a):
+def install(stage, a, roots=None):
     from pxr import UsdGeom, UsdPhysics, UsdShade, Usd, Sdf
     from dexjoco.sim.isaaclab.wuji2_appearance import _physics_signature, _physics_material_signature
 
@@ -148,7 +148,8 @@ def install(stage, a):
     ops = {}
     hidden = []
     for side in SIDES:
-        root = stage.GetPrimAtPath(f"/World/DexJoCoRobots/{side.title()}Robot")
+        path = roots[side] if roots else f"/World/DexJoCoRobots/{side.title()}Robot"
+        root = stage.GetPrimAtPath(path)
         links = {p.GetName(): p for p in Usd.PrimRange(root) if p.HasAPI(UsdPhysics.RigidBodyAPI)}
         arms = [f"link{i}_{side}" for i in range(8)]
         adapter = "attachment_" + side
@@ -160,6 +161,10 @@ def install(stage, a):
                 p = link.GetChild(group)
                 if not p:
                     continue
+                # Native HandsOn routes its live cable beside the palm mesh.
+                # Keep the cable parent active when replacing the hand.
+                if p.GetChild("RoutedWristLead"):
+                    p = p.GetChild("BlenderVisuals")
                 if any(any("Physics" in x or "Physx" in x for x in d.GetAppliedSchemas())
                        for d in Usd.PrimRange(p, Usd.TraverseInstanceProxies())):
                     raise RuntimeError("Refusing to retire a physical prim: " + str(p.GetPath()))

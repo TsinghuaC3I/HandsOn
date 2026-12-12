@@ -302,8 +302,11 @@ Use Linux, an NVIDIA RTX GPU, **Isaac Sim 5.1** and **Isaac Lab 2.3.2**. The
 acceptance sample was rendered on an RTX 5090. Install the simulator following
 [installation](installation.md), and use its Python executable below. Accept
 NVIDIA's EULA according to your installation. This is offline recorded-state
-visual replay: it reads Newton observations/actions and restores recorded
-poses to render them. It does not rerun Newton dynamics to certify success.
+visual replay. It reads the recorded joint positions and object states at
+each step. Use the separate physical replay workflow for dynamics checks.
+Keep the full HandsOn task and rendering assets in the checkout. Install
+Git, Zarr 2, NumPy, SciPy, Pillow, PyAV and trimesh with graph dependencies
+in the simulator environment.
 
 ```bash
 export ISAAC_LAB_DIR=/path/to/IsaacLab-v2.3.2
@@ -322,10 +325,11 @@ downloads the SHA256-pinned replay runtime and native task assets from
 `--runtime-archive /path/to/replay-runtime.tar` for an offline installation.
 The source archive SHA256 is
 `2a7908dcb2c5984ad4c253141545e48ebf49f137a6c17a1f3d9071e3a3dad33b`.
-The archive includes the legacy collection task names and their compatible
-replay implementation. These names differ from the public evaluator's `t01`
-through `t50` names; the entry reads the correct source task from metadata.
-GitHub's `scripts/newton_wuji2/visuals/` provides the released appearance code.
+The default renderer maps collection names to HandsOn Core tasks T01–T50.
+It builds each native scene from this checkout. The pinned archive supplies
+the ROKAE/Wuji2 model, wrist and hand assets and video encoder. For each
+side the renderer evaluates the recorded seven arm and twenty finger
+coordinates against the checked MJCF. The camera follows that frame's palm.
 
 The preparation step uses Git to apply the per-camera wrist visibility fix to
 the pinned runtime, relocates texture/MDL paths and records the patch and asset
@@ -334,18 +338,12 @@ hashes in `PORTABLE_RUNTIME.json`. It requires the exact validated
 and never edits the input episode. `HANDSON_OMNISURFACE_MDL` may point to the
 installed Kit shader when its standard location cannot be discovered.
 
-The renderer uses the acceptance sample's **V16 scene, 128 samples per pixel,
-path tracing and OptiX denoising**. The head camera shows hardware on both
-wrists. Each wrist camera hides its own near-field hardware and shows the
-opposite wrist, including its link-7 shell, adapter and camera mount. The
-published T03 reference videos used a shared wrist mask that also hid these
-parts on the opposite arm. Use a new output directory when rerendering an
-episode previously captured with that mask.
-The main camera produces **640×640** frames; the left and right wrist cameras
-each produce **848×480**, all at **30 fps**. These are this replay profile's
-dimensions, distinct from the 854×480 front stream in the PhysX paper corpus.
-V16 camera calibration, exposures, lighting and native task objects are
-preserved. The only appearance replacement is the Wuji2 hand/wrist surface.
+The default uses the **HandsOn scene, 32 samples per pixel, path tracing
+and OptiX denoising**. The main stream is **854×480** and both wrists are
+**848×480** at **30 fps** for all 50 tasks. The main view keeps both wrists.
+Each wrist camera hides its own nearby hardware and can see the opposite
+arm's link-7 shell, adapter and camera mount. See the [sample checks and
+occlusions](../scripts/newton_render/README.md).
 
 Wuji2 v14 uses ten continuous knitted finger covers spanning 30 articulated
 joints, closed finger roots, a soft fabric shading response, photo-informed
@@ -356,22 +354,26 @@ collision geometry or effective contact materials. Folds and wear are
 estimated from reference photographs; exact photographic equivalence is not
 claimed.
 
-Outputs are `videos/main.mp4`, `videos/wrist_left.mp4`,
-`videos/wrist_right.mp4`, camera poses/calibration, appearance receipts,
-`deferred_arm_replay_status.json` and atomic `frame_checkpoints/`.
-Rerun the same command to resume an interrupted output: source, state/action
-arrays, appearance, sampling and checkpoint code hashes must match, and saved
-frames must form a contiguous sequence. The writer encodes only after complete
-frame coverage. Preserve the checkpoint directory until video validation passes.
-Use a separate runtime directory per concurrent worker while preparing it;
-never run two workers on the same output directory.
+Outputs include `videos/main.mp4`, `videos/wrist_left.mp4`,
+`videos/wrist_right.mp4`, `videos/camera_info.json`, `ROBOT.json`,
+`APPEARANCE.json` and `RENDER.json`. The last file includes the source ZIP
+hash, coverage, calibration, wrist poses, per-camera exposure and mask
+checks. Use a new output directory. Give each concurrent worker its own
+writable runtime. Use `--frames 0 12` for diagnostic PNGs or
+`--max-frames 3` for short diagnostic videos.
 
-`--max-frames 3` creates a diagnostic only; omit it for the whole trajectory.
-Do not publish such a diagnostic as a complete training video. Before training,
-verify every stream's decode, FPS, dimensions and exact source-frame count.
-Record severe wrist occlusions rather than changing camera poses or fabricating
-frames. The 296-frame acceptance trajectory has two very dark right-wrist frames
-at source indices 114/115 because of occlusion; they are preserved.
+### Legacy V16 sample
+
+The [corrected T03 example](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/newton_wuji2/examples/task03)
+uses the archived V16 scene, 128 samples per pixel and the original 640×640
+main view. Both wrist views are 848×480. All 296 frames are preserved,
+including right-wrist occlusions at 114 and 115. To reproduce this profile
+for a compatible task, add `--legacy-v16`. Its archived loader has limited
+task coverage. The preparation step also applies the per-camera wrist fix
+to this path. Existing checkpoints made with the shared mask require a fresh
+output directory. V16 alone supports resuming contiguous, hash-matched
+`frame_checkpoints/` with the same command and writes
+`deferred_arm_replay_status.json`.
 
 If the container reports missing OptiX denoiser weights, install the weights
 matching its NVIDIA driver through the official NVIDIA package. Do not silently

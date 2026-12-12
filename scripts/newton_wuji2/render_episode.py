@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render a complete raw Newton/Wuji2 episode with the released V16 appearance."""
+"""Render a complete raw Newton/Wuji2 episode with HandsOn cameras and the v14 glove."""
 import argparse
 import hashlib
 import json
@@ -31,8 +31,14 @@ def main():
     parser.add_argument('--python', default=sys.executable, help='Isaac Sim 5.1 Python executable')
     parser.add_argument('--isaac-lab', type=Path, default=os.environ.get('ISAAC_LAB_DIR'))
     parser.add_argument('--max-frames', type=int, default=0, help='0 means the complete trajectory; positive values are diagnostic only')
-    parser.add_argument('--spp', type=int, default=128)
+    parser.add_argument('--spp', type=int)
+    parser.add_argument('--legacy-v16', action='store_true', help='Use the archived task loader and square main camera')
+    parser.add_argument('--frames', type=int, nargs='+', help='Inspect zero-based source frames as PNGs')
     args = parser.parse_args()
+    if args.spp is None:
+        args.spp = 128 if args.legacy_v16 else 32
+    if args.frames and (args.legacy_v16 or args.max_frames):
+        parser.error('--frames requires the default renderer and no --max-frames')
     if not 16 <= args.spp <= 1024 or args.max_frames < 0:
         parser.error('spp must be 16..1024 and max-frames must be nonnegative')
     root, source, output = args.runtime.resolve(), args.episode.resolve(strict=True), args.output.resolve()
@@ -56,6 +62,18 @@ def main():
                 if root not in target.parents or not member.isfile():
                     raise RuntimeError('Unsafe runtime archive member: ' + member.name)
             tar.extractall(root)
+    code = Path(__file__).resolve().parent
+    if not args.legacy_v16:
+        subprocess.run([args.python, str(code / 'prepare_runtime.py'), str(root)], check=True)
+        command = [args.python, str(code.parent / 'newton_render/render.py'),
+                   '--episode', str(source), '--runtime', str(root), '--output', str(output),
+                   '--spp', str(args.spp), '--max-frames', str(args.max_frames)]
+        if args.frames:
+            command.extend(['--frames', *map(str, args.frames)])
+        if args.isaac_lab:
+            command.extend(['--isaac-lab', str(args.isaac_lab.resolve())])
+        subprocess.run(command, check=True)
+        return
     output.mkdir(parents=True, exist_ok=True)
     identity = {'source_archive_sha256': sha(source / 'replay.zarr.zip'),
                 'source_episode_id': source.name, 'source_frames': meta['step_count'],
@@ -77,7 +95,6 @@ def main():
         if not (output / 'replay.zarr').exists():
             archive.extractall(output / 'replay.zarr')
     identity_path.write_text(json.dumps(identity, indent=2) + '\n')
-    code = Path(__file__).resolve().parent
     env = os.environ.copy()
     pythonpath = [str(root), str(root / 'source'), str(root / 'source/dexjoco')]
     if args.isaac_lab:

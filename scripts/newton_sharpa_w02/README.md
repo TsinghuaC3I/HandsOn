@@ -62,7 +62,7 @@ assets in the checkout.
   `recording_schema.json`, `replay_manifest.json`, `replay.zarr.zip` and
   any episode-specific replay assets. A pre-rendered MP4 is insufficient.
 * Use a prepared copy of the [Newton replay runtime](../../docs/newton-wuji2-dataset.md)
-  for its archived task loaders and wrist flange. A fresh copy can be prepared
+  for its verified wrist flange and video encoder. A fresh copy can be prepared
   once with the commands below. Use a private writable runtime and a fresh
   output directory for each job.
 * Use the right-hand meshes from [Sharpa Pilot 2.0.11 for Linux](https://github.com/sharpa-robotics/sharpa-wave/releases/tag/v2.0.11)
@@ -93,7 +93,7 @@ python scripts/newton_sharpa_w02/prepare_visuals.py \
   "$(dirname "$(find "$model" -name right_hand_C_MC.STL -print -quit)")" ./w02-visuals
 ```
 
-Prepare the archived task runtime in a fresh directory.
+Prepare the visual assets in a fresh directory with Git on the executable path.
 
 ```bash
 hf download Cyan666/HandsOn-Datasets newton_wuji2/renderer/replay-runtime.tar \
@@ -140,14 +140,12 @@ run decodes all three streams and checks frame counts before publication.
 
 ## Coverage
 
-The current evaluation camera contract covers all 50 Core tasks. The
-archived replay runtime is a separate dependency. Its task registry includes
-39 of the 50 W02 task keys. It lacks T07, T22, T27–T29, T33–T35, T39, T41 and
-T47. The renderer rejects missing tasks without substituting another scene.
-The visual checks here cover T04 (pitcher), T44 (blocks) and T48 (folding
-fan). Other tasks still require scene and state-restoration checks before a
-dataset-wide run. T48 explicitly restores and reads back the recorded rib
-joints of the native fan.
+All 50 Core tasks use the official HandsOn scene constructors, including
+the ten YCB tasks and T22. The shared [visual replay report](../newton_render/README.md)
+lists the two-hand checks and T22 wrist occlusions. AS019 captures the visual
+bodies separately from the joint buffers. Its visual arm transforms follow
+the recorded links to keep the flange aligned to the hand. T48 restores the
+recorded fan centre and the individual rib angles by joint name.
 
 Run the reader, camera, video and mesh tests with the same Python.
 The collection mesh coverage and mirror parity tests require `W02_XML_DIR`.

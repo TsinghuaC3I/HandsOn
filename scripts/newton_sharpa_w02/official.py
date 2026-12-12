@@ -1,5 +1,4 @@
-"""HandsOn scene and calibrated capture for the archived task state loader."""
-from types import SimpleNamespace
+"""HandsOn scene and calibrated capture for both Newton embodiments."""
 
 import numpy as np
 from scipy.spatial.transform import Rotation
@@ -11,25 +10,6 @@ def task_name(source):
     if len(names) != 1:
         raise ValueError(f"Expected a unique HandsOn task for {source}, got {names}")
     return names[0]
-
-
-def install_scene(raw, name, seed, spp):
-    from handson.sim.isaaclab import default_appearance, room_appearance, station_appearance, task_surfaces
-    from handson.sim.isaaclab.render_assets import validate_assets
-
-    stage = raw._stage
-    assets = validate_assets()
-    # Use HandsOn's individual scene functions. Its combined installer also
-    # attaches a Wuji1 hand, which is unrelated to the recorded W02 links.
-    task = SimpleNamespace(task_name=name, _stage=stage, _physics_backend=raw._physics_backend)
-    surfaces = task_surfaces.apply(task)
-    profile = dict(mode="randomized", task=name, seed=seed, spp=spp)
-    room = room_appearance.apply(stage, raw._cameras, profile, assets / "materials",
-                                 table_required=name != "t17_open_latched_door")
-    station = station_appearance.apply(stage, assets / "station")
-    hidden = default_appearance.hide_helpers(stage)
-    default_appearance.configure_exposure()
-    return dict(room=room, station=station, task_surfaces=surfaces, hidden_helpers=hidden)
 
 
 class Capture:
@@ -55,13 +35,13 @@ class Capture:
         from handson.sim.isaaclab.compat import quat_wxyz_to_isaaclab
 
         raw = self.raw
-        # The two models have identical attachment -> palm transforms. Use the
-        # measured W02 world pose at this exact frame, including wrist roll.
+        self.poses = {}
         for side in ("left", "right"):
             key = "wrist_" + side
             p = poses[side + "_palm_link"][index]
             target = cameras.pose_matrix(p[:3], p[[6, 3, 4, 5]]) @ np.asarray(
                 self.contract["cameras"][key]["nominal_camera_to_palm_opengl"])
+            self.poses[key] = target.tolist()
             q = Rotation.from_matrix(target[:3, :3]).as_quat()[[3, 0, 1, 2]]
             kw = dict(device=raw._isaac_device, dtype=raw._torch.float32)
             raw._cameras[cameras.SENSORS[key]].set_world_poses(
@@ -90,6 +70,13 @@ class Capture:
         finally:
             for product in self.products.values():
                 product.set_updates_enabled(True)
+        from handson.sim.isaaclab.compat import quat_isaaclab_to_wxyz
+        for role, expected in self.poses.items():
+            sensor = raw._cameras[cameras.SENSORS[role]]
+            pos, quat = sensor._view.get_world_poses()
+            actual = cameras.pose_matrix(pos[0].cpu().numpy(), quat_isaaclab_to_wxyz(quat[0].cpu().numpy()))
+            if not np.allclose(actual, expected, atol=2e-5, rtol=0):
+                raise RuntimeError(f"Camera readback mismatch for {role} at {index}")
         return images
 
     def verify(self, receipt):
