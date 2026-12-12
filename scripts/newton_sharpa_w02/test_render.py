@@ -11,6 +11,7 @@ import trimesh
 import zarr
 
 from appearance import checked, parts, w02_sources
+from prepare_visuals import prepare, prepared_sources
 from recording import SIDES, digest, hand_links, read_episode, validate
 from render_episode import arguments
 
@@ -39,6 +40,16 @@ class ReplayTest(unittest.TestCase):
             validate(self.meta, self.newton)
         labels.extend([name, name])
         with self.assertRaisesRegex(ValueError, "duplicate"):
+            validate(self.meta, self.newton)
+
+    def test_isaac_lab_link_paths(self):
+        labels = self.visual["body_labels"]
+        expected = validate(self.meta, self.newton)
+        labels[:] = [p.replace("/DexJoCoRobots/", "/envs/env_0/" +
+                               ("RightRobot/" if "/right_" in p else "LeftRobot/")) for p in labels]
+        self.assertEqual(validate(self.meta, self.newton), expected)
+        labels[0] = labels[0].replace("env_0", "env_1")
+        with self.assertRaisesRegex(ValueError, "Missing"):
             validate(self.meta, self.newton)
 
     def test_wrong_joint_order(self):
@@ -106,6 +117,22 @@ class ReplayTest(unittest.TestCase):
             self.assertAlmostEqual(mesh.area, sum(m.area for m in split.values()))
             self.assertTrue(np.all(split["Grip"].triangles_center[:, 2] * sign > .0024))
             self.assertIn("Alloy", split)
+
+    @unittest.skipUnless(os.environ.get("W02_XML_DIR"), "requires collection meshes")
+    def test_vendor_visuals_match_collection(self):
+        xml = Path(os.environ["W02_XML_DIR"])
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "prepared"
+            prepare(xml / "sharpa_w02/meshes/right", out)
+
+            def signature(items):
+                return [(link, path.name, digest(path), g.get("pos"), g.get("quat"), g.get("rgba"))
+                        for link, g, path in items]
+
+            self.assertEqual(signature(prepared_sources(out)), signature(w02_sources(xml)))
+            next(out.glob("*.STL")).write_bytes(b"invalid")
+            with self.assertRaisesRegex(ValueError, "Unexpected W02"):
+                list(prepared_sources(out))
 
     @unittest.skipUnless(os.environ.get("W02_XML_DIR"), "requires collection meshes")
     def test_collection_mesh_coverage(self):

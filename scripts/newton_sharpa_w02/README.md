@@ -1,4 +1,49 @@
-# ROKAE AR5 and Sharpa Wave W02 visual replay
+# ROKAE AR5 and Sharpa Wave W02 demonstrations
+
+The [raw dataset](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/newton_sharpa_w02)
+contains 10,000 Newton SolverSteel demonstrations across all 50 Core tasks,
+with 5,439,036 steps at 30 Hz (50.36 hours). We selected the shortest 200
+successful recordings per task from 11,001 eligible episodes, using episode
+ID to break ties. Success comes from the original collection metadata.
+This selection favors faster demonstrations. It has no assigned train or
+validation split. The paper's PhysX/Wuji1 corpus and splits are unchanged.
+
+## Download
+
+Each task has eight tar shards (000–007) ordered by duration, with 25
+episodes each. The full set of 400 shards is 298.67 GB. Start with the
+415 MB shard containing the [T48 folding fan example](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/newton_sharpa_w02/examples/task48).
+Run from the repository root. The unpacker verifies the manifest and shard
+SHA-256 hashes and requires a new destination directory.
+
+```bash
+python -m pip install huggingface_hub
+hf download Cyan666/HandsOn-Datasets \
+  newton_sharpa_w02/manifest.json newton_sharpa_w02/episodes.jsonl \
+  newton_sharpa_w02/tasks.tsv newton_sharpa_w02/raw/task-48-part-004.tar \
+  --repo-type dataset --local-dir ./downloads
+python scripts/newton_sharpa_w02/unpack.py \
+  downloads/newton_sharpa_w02/raw/task-48-part-004.tar ./fan-shard
+export EPISODE="$PWD/fan-shard/tasks/48/p001_bimanual_folding_fan_target_angle_demo_4_2026-12-05_15-22-31_101223__newton_v1"
+```
+
+For all 10,000 episodes, use the prefix filter below. To retrieve one
+task, replace the filter with e.g. `"newton_sharpa_w02/raw/task-48-*.tar"`
+and download `newton_sharpa_w02/manifest.json` as well.
+
+```bash
+hf download Cyan666/HandsOn-Datasets --repo-type dataset --local-dir ./downloads \
+  --include "newton_sharpa_w02/*"
+```
+
+`tasks.tsv` summarizes selection by task. Each line in `episodes.jsonl`
+gives a task ID, rank, duration, step count, shard, episode path and replay
+SHA-256. Each episode contains the original `replay.zarr.zip`, recording
+schema, sanitized metadata and its replay assets. Use the episode's own
+schema for array names and dimensions. Raw archives have no rendered RGB
+streams or LeRobot split. Only the example includes videos.
+
+## Visual replay
 
 Render one archived 30 Hz SolverSteel episode in the current HandsOn laboratory.
 The script reads the ROKAE joint positions and the 42 recorded W02 link poses
@@ -20,12 +65,35 @@ assets in the checkout.
   for its archived task loaders and wrist flange. A fresh copy can be prepared
   once with the commands below. Use a private writable runtime and a fresh
   output directory for each job.
-* Supply the **collection** XML directory for W02 revision
-  `MZ-POC2-20260817-URDF-v5`. It must contain `rokae_sharpa_left.xml`,
+* Use the right-hand meshes from [Sharpa Pilot 2.0.11 for Linux](https://github.com/sharpa-robotics/sharpa-wave/releases/tag/v2.0.11)
+  under the vendor's terms. The model revision is `MZ-POC2-20260817-URDF-v5`.
+  The vendor meshes are separate from this repository. The preparation
+  script mirrors each mesh in its local link frame and verifies all 54
+  outputs against the collection model. The link transforms, colors and
+  hashes in `visuals.json` are taken from the collection XMLs.
+* If you already have the W02 collection XML directory, you can skip mesh
+  preparation and replace `--mesh-dir ./w02-visuals` with
+  `--xml-dir "$W02_XML_DIR"`. It must contain `rokae_sharpa_left.xml`,
   `rokae_sharpa_right.xml`, `sharpa_w02/source.json` and both sides of
   `sharpa_w02/meshes/`. The script checks the two XML files, source manifest
-  and all 54 mesh hashes. Those files are separate inputs and are not bundled
-  with this script. The collection model uses a mirrored left hand.
+  and all 54 mesh hashes.
+
+The Linux package contains the right-hand meshes under
+`tmpFile/MZ-POC2-20260817-URDF-v5` in `resources/app.asar`. On Linux with
+`dpkg-deb` and the Electron `asar` CLI available, unpack the downloaded
+vendor package and prepare the meshes once.
+
+```bash
+deb=sharpa-pilot_2.0.11_amd64_linux.deb
+echo "da5e9929f761b8115042eff30416367c552882b16f7a157476830d30b921e40e  $deb" | sha256sum -c - &&
+  dpkg-deb -x "$deb" ./pilot &&
+  asar extract "$(find ./pilot -path '*/resources/app.asar' -print -quit)" ./pilot-files
+model=./pilot-files/tmpFile/MZ-POC2-20260817-URDF-v5
+python scripts/newton_sharpa_w02/prepare_visuals.py \
+  "$(dirname "$(find "$model" -name right_hand_C_MC.STL -print -quit)")" ./w02-visuals
+```
+
+Prepare the archived task runtime in a fresh directory.
 
 ```bash
 hf download Cyan666/HandsOn-Datasets newton_wuji2/renderer/replay-runtime.tar \
@@ -38,12 +106,12 @@ echo "2a7908dcb2c5984ad4c253141545e48ebf49f137a6c17a1f3d9071e3a3dad33b  $archive
 
 ## Render
 
-From the repository root, set `ISAAC_LAB_DIR` to the Isaac Lab checkout,
-`W02_XML_DIR` to the collection XML directory and `EPISODE` to one episode.
+From the repository root, set `ISAAC_LAB_DIR` to the Isaac Lab checkout
+and use `EPISODE` from the download example.
 
 ```bash
 python scripts/newton_sharpa_w02/render_episode.py \
-  --episode "$EPISODE" --xml-dir "$W02_XML_DIR" \
+  --episode "$EPISODE" --mesh-dir ./w02-visuals \
   --runtime ./replay-runtime --output ./renders/example
 ```
 
@@ -82,7 +150,7 @@ dataset-wide run. T48 explicitly restores and reads back the recorded rib
 joints of the native fan.
 
 Run the reader, camera, video and mesh tests with the same Python.
-The mesh coverage test requires `W02_XML_DIR`.
+The collection mesh coverage and mirror parity tests require `W02_XML_DIR`.
 
 ```bash
 python -m unittest discover -s scripts/newton_sharpa_w02 -p 'test_*.py' -v

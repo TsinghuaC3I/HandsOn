@@ -7,6 +7,7 @@ from scipy.spatial.transform import Rotation
 import trimesh
 
 from details import arm_details, joint_covers
+from prepare_visuals import prepared_sources
 from recording import SIDES, digest, hand_links
 
 ROOT = "/World/SharpaW02"
@@ -138,7 +139,7 @@ def install(stage, a):
         return [_physics_signature(stage), _physics_material_signature(stage)]
 
     before = fingerprint()
-    assets = list(w02_sources(a.xml_dir))
+    assets = list(w02_sources(a.xml_dir) if a.xml_dir else prepared_sources(a.mesh_dir))
     arm = json.loads(checked(a.robot_assets / "manifest.json", ARM_SHA).read_text())
     arm_links = {i["link_name"]: i for i in arm["links"]}
     wrist = a.runtime / "assets/wuji2_photo_glove_link_v14"

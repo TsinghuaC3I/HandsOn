@@ -15,7 +15,9 @@ def arguments():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--episode", type=Path, required=True)
     p.add_argument("--runtime", type=Path, required=True, help="Extracted HandsOn V16 replay runtime")
-    p.add_argument("--xml-dir", type=Path, required=True, help="W02 collection xmls directory")
+    source = p.add_mutually_exclusive_group(required=True)
+    source.add_argument("--xml-dir", type=Path, help="W02 collection xmls directory")
+    source.add_argument("--mesh-dir", type=Path, help="Verified output of prepare_visuals.py")
     p.add_argument("--robot-assets", type=Path, default=Path(__file__).resolve().parents[2]
                    / "handson/handson/assets/rendering/robot")
     p.add_argument("--output", type=Path, required=True)

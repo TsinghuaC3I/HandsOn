@@ -45,9 +45,11 @@ def validate(meta, newton):
             raise ValueError("Expected the W02 20-joint hand")
         if any(n.split("_")[:2] != [f"joint{i}", side] for i, n in enumerate(names[:7], 1)):
             raise ValueError("Unexpected ROKAE joint order")
+        # Some Steel recordings (including T22) use Isaac Lab's env_0 namespace.
+        roots = ("/World/DexJoCoRobots/", f"/World/envs/env_0/{side.title()}Robot/")
         for name in hand_links(side) + [side + "_wrist_fisheye_mount"]:
             matches = [i for i, p in enumerate(labels)
-                       if p.startswith("/World/DexJoCoRobots/") and p.endswith("/" + name)]
+                       if p.startswith(roots) and p.endswith("/" + name)]
             if len(matches) != 1:
                 raise ValueError("Missing or duplicate recording link " + name)
             slots[name] = matches[0]
