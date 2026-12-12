@@ -352,3 +352,54 @@ def test_b03_simulation_cfg_forwards_deterministic_collision_order(monkeypatch) 
     collision = config.physics.kwargs["collision_cfg"]
     assert collision.broad_phase == "explicit"
     assert collision.deterministic is True
+
+
+def test_bimanual_assembly_env_wires_newton_determinism_and_cuda_graph() -> None:
+    import inspect
+
+    from handson.sim.isaaclab.bimanual_assembly_env import (
+        BimanualAssemblyIsaacLabEnv,
+    )
+
+    env = BimanualAssemblyIsaacLabEnv(
+        physics_backend="newton",
+        hand_type="wuji1",
+        newton_replay_profile=determinism.NEWTON_CROSS_GPU_PROFILE,
+        launch_isaac=False,
+        image_obs=False,
+    )
+    try:
+        assert env._newton_replay_profile == determinism.NEWTON_CROSS_GPU_PROFILE
+        assert env._newton_use_cuda_graph is True
+        rebuild = env._in_process_scene_rebuild_kwargs(seed=7)
+        assert rebuild["newton_replay_profile"] == determinism.NEWTON_CROSS_GPU_PROFILE
+        assert rebuild["newton_use_cuda_graph"] is True
+        assert callable(getattr(env, "_verify_newton_determinism", None))
+        assert callable(getattr(env, "_verify_newton_cuda_graph", None))
+    finally:
+        env.close()
+
+    default_env = BimanualAssemblyIsaacLabEnv(
+        physics_backend="newton",
+        hand_type="wuji1",
+        launch_isaac=False,
+        image_obs=False,
+    )
+    try:
+        assert default_env._newton_replay_profile == determinism.normalize_newton_replay_profile(
+            None
+        )
+        assert default_env._newton_use_cuda_graph is True
+    finally:
+        default_env.close()
+
+    setup_source = inspect.getsource(BimanualAssemblyIsaacLabEnv._setup_isaaclab)
+    for token in (
+        "configure_newton_determinism",
+        "newton_deterministic_contacts=newton_mjwarp",
+        "newton_gpu_to_gpu=newton_gpu_to_gpu",
+        "qualify_newton_mujoco_gpu_to_gpu_solver",
+        "self._verify_newton_determinism()",
+        "self._verify_newton_cuda_graph()",
+    ):
+        assert token in setup_source
