@@ -48,6 +48,7 @@ visual and goal-preserving prompt randomization.
 
 ## 📰 News
 
+- **2026-12-12 — GPT-6.3 Astra results.** The zero-shot `move_eef` controller succeeded on 110 of 660 trials (16.7%) with a 100-call budget per trial. See the [results and protocol](docs/gpt63-astra-results.md).
 - **2026-12-12 — Newton visual replay for all 50 Core tasks.** [Wuji Hand 2](docs/newton-wuji2-dataset.md#render-the-three-camera-videos) and [Sharpa Wave W02](scripts/newton_sharpa_w02/README.md#render) now use the same HandsOn task scenes and calibrated cameras. Each wrist camera keeps the opposite wrist visible. See the [per-task checks and occlusion notes](scripts/newton_render/README.md).
 - **2026-12-12 — ROKAE AR5 + Sharpa Wave W02.** Released [10,000 raw Newton trajectories](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/newton_sharpa_w02) recorded with SolverSteel at 30 Hz. See the [three-view renderer](scripts/newton_sharpa_w02/README.md) and [folding fan example](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/newton_sharpa_w02/examples/task48).
 - **2026-12-06 — First community leaderboard entry.** [GigaWorld-Policy-0.6](leaderboard/submissions/20261204_gigaai_gigaworld-policy-0.6) from GigaAI Team joins the [leaderboard](https://llltttwww.github.io/HandsOn-website/leaderboard.html) with 23.4% overall success.
@@ -317,8 +318,9 @@ measured evidence, or the task is rejected.
 The [interactive leaderboard](https://llltttwww.github.io/HandsOn-website/leaderboard.html) ranks every entry by Core-50, Transfer-16
 and the 66-task overall average, with each model's organization, type and
 protocol; [docs/leaderboard.md](docs/leaderboard.md) keeps a Markdown copy of the ranking.
-Prompted-controller entries link their per-task results and protocols:
-[GPT-6](docs/gpt6-results.md), [GPT-6.2 Astra](docs/gpt62-astra-results.md) and
+Per-task results and protocols are available for
+[GPT-6](docs/gpt6-results.md), [GPT-6.2 Astra](docs/gpt62-astra-results.md),
+[GPT-6.3 Astra](docs/gpt63-astra-results.md) and
 [Fable 5.2](docs/fable52-results.md).
 
 To submit your own results, run the `handson-eval-v1` trials with
@@ -362,6 +364,7 @@ and language protocol.
 | Evaluation configs | `configs/multi_task/*.yaml` |
 | GPT-6 660-trial results | [Protocol and results](docs/gpt6-results.md), [JSON](docs/results/gpt6-results-20261019.json) |
 | GPT-6.2 Astra 660-trial results | [Protocol and results](docs/gpt62-astra-results.md), [JSON](docs/results/gpt62-astra-call100.json) |
+| GPT-6.3 Astra 660-trial results | [Protocol and results](docs/gpt63-astra-results.md), [JSON](docs/results/gpt63-astra-call100.json) |
 | Fable 5.2 call-100 results | [Protocol and results](docs/fable52-results.md), [JSON](docs/results/fable52-call100.json) |
 | Task acceptance evidence | `taskdev/tasks/*/validation_report.yaml` |
 | PhysX demonstration dataset | [Hugging Face](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets) |

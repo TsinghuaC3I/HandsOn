@@ -6,7 +6,7 @@
     python tools/build_leaderboard.py --fable-source SNAPSHOT.json   # also refresh the Fable snapshot
 
 Entries come from three sources: the manuscript's trained models, the HandsOn
-team's prompted-controller runs (GPT-6, GPT-6.2 Astra, Fable 5.2), and pull-request
+team's prompted-controller runs (GPT-6, GPT-6.2 Astra, GPT-6.3 Astra, Fable 5.2), and pull-request
 submissions under ``leaderboard/submissions`` (see leaderboard/README.md). Submitted
 scores are produced by their authors; maintainer notes in ``leaderboard/annotations.json``
 star an entry, take it out of the ranking or remove it.
@@ -115,7 +115,39 @@ def refresh_fable(fable_source):
     return fable
 
 
-def team_entries(fable, gpt62):
+def astra_entry(snapshot):
+    """Require one scored result for each of the ten fixed indices on every task."""
+    name = snapshot["api_model"]
+    label, source = {
+        "gpt-6.2-astra": ("GPT-6.2 Astra", "docs/gpt62-astra-results.md"),
+        "gpt-6.3-astra": ("GPT-6.3 Astra", "docs/gpt63-astra-results.md"),
+    }[name]
+    assert snapshot["reasoning_effort"] == "medium" and snapshot["max_calls_per_trial"] == 100
+    assert snapshot["audited_trials"] == len(snapshot["trials"]) == 660
+    assert snapshot["audited_videos"] == 1980
+    tasks = {task["runtime"]: task["suite"] for task in snapshot["tasks"]}
+    assert len(snapshot["tasks"]) == len(tasks) == 66
+    assert collections.Counter(tasks.values()) == {"Core-50": 50, "Transfer-16": 16}
+    assert {(row["runtime"], row["trial_index"]) for row in snapshot["trials"]} == {
+        (task, i) for task in tasks for i in range(10)
+    }
+    successes = collections.Counter()
+    for row in snapshot["trials"]:
+        assert row["suite"] == tasks[row["runtime"]]
+        assert row["outcome"] in {"success", "call_budget_exhausted", "unsuccessful_native_outcome"}
+        if row["outcome"] == "success":
+            successes[row["suite"]] += 1
+    for suite, planned in (("Core-50", 500), ("Transfer-16", 160)):
+        assert snapshot["suites"][suite]["trials"] == planned
+        assert snapshot["suites"][suite]["successes"] == successes[suite]
+    assert snapshot["overall"]["trials"] == 660
+    assert snapshot["overall"]["successes"] == sum(successes.values())
+    return (f"{label} (move_eef)", "OpenAI", successes["Core-50"], successes["Transfer-16"],
+            "Prompted controller at medium reasoning effort. Ten fixed trials per task with a 100-call limit.",
+            source)
+
+
+def team_entries(fable, gpt62, gpt63):
     """Manuscript models, prompted controllers and the single-task DP reference."""
     entries = []
     for name, core, transfer, organization, model_type in PAPER_MODELS:
@@ -129,15 +161,12 @@ def team_entries(fable, gpt62):
             "organization": organization, "model_type": model_type,
         })
     assert sum(task["successes_within_100"] for task in fable["tasks"]) == 29
-    core, transfer = (gpt62["suites"][suite] for suite in ("Core-50", "Transfer-16"))
-    assert (core["trials"], transfer["trials"], gpt62["audited_trials"]) == (500, 160, 660)
     for name, organization, core_n, transfer_n, description, link in [
         ("GPT-6 (move_eef)", "OpenAI", 26, 3,
          "Prompted controller; recorded context and call budgets vary across completed trials.",
          "docs/gpt6-results.md"),
-        ("GPT-6.2 Astra (move_eef)", "OpenAI", core["successes"], transfer["successes"],
-         "Prompted controller at medium reasoning effort. Ten fixed trials per task with a 100-call limit.",
-         "docs/gpt62-astra-results.md"),
+        astra_entry(gpt62),
+        astra_entry(gpt63),
         ("Fable 5.2 (move_eef)", "Anthropic", 26, 3,
          "Post-hoc 100-response cutoff of original 500-call trajectories; not a 100-call rerun.",
          "docs/fable52-results.md"),
@@ -223,8 +252,8 @@ def submission_entries():
     return entries
 
 
-def compose(fable, gpt62):
-    team, dp = team_entries(fable, gpt62)
+def compose(fable, gpt62, gpt63):
+    team, dp = team_entries(fable, gpt62, gpt63)
     submitted = submission_entries()
     ranked = sorted([row for row in team + submitted if row["ranked"]],
                     key=lambda row: (-row["overall_percent"], row["model"]))
@@ -232,7 +261,7 @@ def compose(fable, gpt62):
                     key=lambda row: (-row["overall_percent"], row["model"]))
     core_only = [dp] + sorted([row for row in submitted if row["overall_percent"] is None],
                               key=lambda row: (-row["core_percent"], row["model"]))
-    dates = [fable["snapshot_utc"], gpt62["snapshot_utc"]]
+    dates = [fable["snapshot_utc"], gpt62["snapshot_utc"], gpt63["snapshot_utc"]]
     dates.extend(f"{row['listed_at']}T00:00:00+00:00" for row in submitted)
     return {
         "schema": "handson_unified_leaderboard_v1",
@@ -305,7 +334,8 @@ def main():
     else:
         fable = json.loads((RESULTS / "fable52-call100.json").read_text())
     gpt62 = json.loads((RESULTS / "gpt62-astra-call100.json").read_text())
-    board = compose(fable, gpt62)
+    gpt63 = json.loads((RESULTS / "gpt63-astra-call100.json").read_text())
+    board = compose(fable, gpt62, gpt63)
     board_text = json.dumps(board, indent=2, ensure_ascii=False) + "\n"
     docs_text = render_docs(board)
     if args.dry_run:

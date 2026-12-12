@@ -13,14 +13,15 @@ The single leaderboard reports native task success on Core-50, Transfer-16 and a
 | 4 | OpenWAM | 29.1% | 0.4% | 22.1% | HandsOn team |
 | 5 | FastWAM | 26.4% | 0.0% | 20.0% | HandsOn team |
 | 6 | pi0.5 | 24.9% | 0.1% | 18.9% | HandsOn team |
-| 7 | DM0.5 | 21.4% | 0.9% | 16.4% | HandsOn team |
-| 8 | LingBot-VLA | 19.7% | 0.0% | 14.9% | HandsOn team |
-| 9 | HY-Embodied | 18.9% | 0.0% | 14.3% | HandsOn team |
-| 10 | Motus | 18.1% | 0.1% | 13.7% | HandsOn team |
-| 11 | Spatial Forcing | 12.4% | 0.1% | 9.4% | HandsOn team |
-| 12 | [GPT-6.2 Astra (`move_eef`)](gpt62-astra-results.md) | 9.2% | 3.1% | 7.7% | HandsOn team |
-| 13= | [Fable 5.2 (`move_eef`)](fable52-results.md) | 5.2% | 1.9% | 4.4% | HandsOn team |
-| 13= | [GPT-6 (`move_eef`)](gpt6-results.md) | 5.2% | 1.9% | 4.4% | HandsOn team |
+| 7 | [GPT-6.3 Astra (`move_eef`)](gpt63-astra-results.md) | 18.8% | 10.0% | 16.7% | HandsOn team |
+| 8 | DM0.5 | 21.4% | 0.9% | 16.4% | HandsOn team |
+| 9 | LingBot-VLA | 19.7% | 0.0% | 14.9% | HandsOn team |
+| 10 | HY-Embodied | 18.9% | 0.0% | 14.3% | HandsOn team |
+| 11 | Motus | 18.1% | 0.1% | 13.7% | HandsOn team |
+| 12 | Spatial Forcing | 12.4% | 0.1% | 9.4% | HandsOn team |
+| 13 | [GPT-6.2 Astra (`move_eef`)](gpt62-astra-results.md) | 9.2% | 3.1% | 7.7% | HandsOn team |
+| 14= | [Fable 5.2 (`move_eef`)](fable52-results.md) | 5.2% | 1.9% | 4.4% | HandsOn team |
+| 14= | [GPT-6 (`move_eef`)](gpt6-results.md) | 5.2% | 1.9% | 4.4% | HandsOn team |
 | - | DP (single-task) | 9.7% | not evaluated | not ranked | HandsOn team |
 <!-- leaderboard-table:end -->
 
@@ -28,7 +29,7 @@ The eight trained-model Overall entries are **derived from the manuscript's suit
 
 Zero-shot controllers cover ten fixed trials per task; each linked results page states its interaction budget. Observation, control interface, interaction budgets and sample counts differ across methods, so ranks describe published outcomes under each declared protocol rather than a controlled head-to-head comparison.
 
-Sources: [paper](https://arxiv.org/abs/2610.26765), [GPT-6 trial results](results/gpt6-results-20261019.json), [GPT-6.2 Astra trial results](results/gpt62-astra-call100.json), [Fable 5.2 trial results](results/fable52-call100.json). The machine-readable table records each model's protocol.
+See the [paper](https://arxiv.org/abs/2610.26765) and the trial results for [GPT-6](results/gpt6-results-20261019.json), [GPT-6.2 Astra](results/gpt62-astra-call100.json), [GPT-6.3 Astra](results/gpt63-astra-call100.json) and [Fable 5.2](results/fable52-call100.json). The machine-readable table records each model's protocol.
 
 ## Submit results
 
