@@ -1972,10 +1972,21 @@ class HandsOnFU015IsaacLabEnv(HandsOnABCIsaacLabEnv):
         owner_ready = False
         for _ in range(control_substeps):
             owner_ready = self._fu015_bilateral_owner_gate.update(owner_sample)
+        # Preserve subclass contact-ownership gate updates (e.g., XY2 left-hand
+        # opening ownership), while keeping active hinge assist disabled.
+        self._hinge_assist_owner_ready(owner_ready, metrics)
         # Active hinge opening assist is disabled: the hinge is purely passive
         # (stiffness == 0, damping == _HINGE_DRIVE_DAMPING, friction ==
         # _HINGE_JOINT_FRICTION) and never advances a drive target.
         self._fu015_assist_active = False
+
+    def _hinge_assist_owner_ready(
+        self,
+        owner_ready: bool,
+        metrics: Mapping[str, float | bool],
+    ) -> bool:
+        del metrics
+        return bool(owner_ready)
 
     def _compute_success_now(self) -> bool:
         metrics = self._fu015_last_metrics or self._refresh_fu015_metrics()

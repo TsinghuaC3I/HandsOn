@@ -16425,8 +16425,17 @@ class HandsOnABCIsaacLabEnv(CollectionRuntimeSupport, BimanualAssemblyIsaacLabEn
         self._b01_release_assist_active = False
         return True
 
+    @staticmethod
+    def _b01_release_assist_enabled() -> bool:
+        """Allow the non-physical contact filter only in explicit diagnostics."""
+        return bool(_bool_env("HANDSON_B01_RELEASE_ASSIST", False))
+
     def _update_b01_release_assist(self) -> None:
         if self.task_name != "t04_cover_pitcher":
+            return
+        if not self._b01_release_assist_enabled():
+            if self._b01_release_assist_active:
+                self._set_b01_release_assist(False)
             return
         hand_max = self._b01_hand_command_max()
         if self._b01_release_assist_active:

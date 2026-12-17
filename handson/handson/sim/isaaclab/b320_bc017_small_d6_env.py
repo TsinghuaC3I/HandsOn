@@ -65,6 +65,7 @@ from .bimanual_assembly_env import (
 )
 
 
+_BC017_GRASP_ATTACHMENT_ENABLED = False
 _DOF_NAMES = (BC017_LEFT_JOINT_NAME, BC017_RIGHT_JOINT_NAME)
 _PUBLIC_GROUP_FIELDS = dict(PUBLIC_OBSERVATION_GROUPS)
 _DRAWER_STATE_FIELDS = _PUBLIC_GROUP_FIELDS["bc017_drawer_state"]
@@ -1312,6 +1313,22 @@ class HandsOnB320BC017IsaacLabEnv(HandsOnB320BimanualIsaacLabEnv):
     def _update_bc017_grasp_attachment(self) -> None:
         """Attach on strict pull-tab contact and release permanently above 60%."""
 
+        if not _BC017_GRASP_ATTACHMENT_ENABLED:
+            for side in ("left", "right"):
+                if self._bc017_grasp_attachment.get(side) is not None:
+                    self._clear_bc017_grasp_attachment(
+                        side,
+                        reason="disabled_for_physical_evaluation",
+                        released=False,
+                    )
+                self._bc017_grasp_metrics[side] = {
+                    "active": False,
+                    "finger": "",
+                    "reason": "disabled_for_physical_evaluation",
+                    "released_for_episode": False,
+                    "release_progress": BC017_GRASP_RELEASE_PROGRESS,
+                }
+            return
         if not self._launch_isaac:
             return
         q_m, _qd_m_s, readable = self._bc017_physics_dof_state()

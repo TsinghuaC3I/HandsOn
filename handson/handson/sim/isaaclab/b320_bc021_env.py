@@ -80,6 +80,9 @@ def _finite_vector(value: Any, shape: tuple[int, ...]) -> np.ndarray:
     return result.copy()
 
 
+_BC021_LEFT_HAND_LOCK_ENABLED = False
+
+
 class HandsOnB320BC021IsaacLabEnv(HandsOnB320BimanualIsaacLabEnv):
     """120 Hz, five-contact-channel, fail-closed BC021 specialization."""
 
@@ -737,6 +740,8 @@ class HandsOnB320BC021IsaacLabEnv(HandsOnB320BimanualIsaacLabEnv):
     def _bc021_clamp_left_hand_lock(self) -> bool:
         """Hold the left TCP/hand command captured after the block is level."""
 
+        if not _BC021_LEFT_HAND_LOCK_ENABLED:
+            return False
         if not self._bc021_left_hand_lock_active:
             return False
         if (
@@ -760,6 +765,8 @@ class HandsOnB320BC021IsaacLabEnv(HandsOnB320BimanualIsaacLabEnv):
         BC021 face/contact predicates remain authoritative.
         """
 
+        if not _BC021_LEFT_HAND_LOCK_ENABLED:
+            return
         if self._bc021_left_hand_lock_active:
             return
         # This operator assist intentionally does not require a contact sample,
