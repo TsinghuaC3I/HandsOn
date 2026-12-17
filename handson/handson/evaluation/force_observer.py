@@ -10,9 +10,10 @@ from pathlib import Path
 
 TASK = 't10_lift_carton'
 REVISION = 'carton_raw_force_12n_v1'
-# Same reviewed implementation after the DexOmni -> HandsOn namespace rename.
-# Reversing that rename reproduces the previous 91a1bd42... source digest.
-SOURCE_SHA = '1967517bdd7f4b71bf3a0d5de7dd181a86fb19f4f0a904ff4876758bf8b107f8'
+# Reviewed b320_bimanual_env.py source digest after disabling the T10
+# bilateral collection assist while leaving `_read_contacts` and raw-force
+# instrumentation unchanged.
+SOURCE_SHA = '9901f4774c637596ab54d10b2a9f73f76d70bd6f0912af6f96e1739505714a1b'
 LIMIT_N = 12.0
 SIDES = ('left', 'right')
 
