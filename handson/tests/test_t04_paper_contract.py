@@ -21,10 +21,11 @@ def test_public_pitcher_routes_camera_and_trace_with_the_paper_environment():
         wrapped.close()
 
 
-def test_paper_release_requires_close_open_near_goal_and_clears_on_regrasp():
+def test_paper_release_assist_is_disabled_by_default_and_opt_in_only(monkeypatch):
+    monkeypatch.delenv("HANDSON_B01_RELEASE_ASSIST", raising=False)
     env = make_env()
     hand = [0.0]
-    zone = [False]
+    zone = [True]
     changes = []
     env._b01_hand_command_max = lambda: hand[0]
     env._b01_lid_in_release_zone = lambda: zone[0]
@@ -36,8 +37,17 @@ def test_paper_release_requires_close_open_near_goal_and_clears_on_regrasp():
 
     env._set_b01_release_assist = toggle
     try:
+        assert not env._b01_release_assist_enabled()
+        hand[0] = paper._B01_CLOSED_HAND_MIN_JOINT
+        env._update_b01_release_assist()
+        hand[0] = 0.0
         env._update_b01_release_assist()
         assert changes == []
+        assert not env._b01_release_assist_active
+
+        monkeypatch.setenv("HANDSON_B01_RELEASE_ASSIST", "1")
+        assert env._b01_release_assist_enabled()
+        zone[0] = False
         hand[0] = paper._B01_CLOSED_HAND_MIN_JOINT
         env._update_b01_release_assist()
         hand[0] = 0.0

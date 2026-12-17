@@ -137,7 +137,10 @@ def test_bc021_visible_marker_surface_matches_physical_face(side: str) -> None:
     assert MARKER_SURFACE_OFFSET_M <= 0.00005
 
 
-def test_bc021_left_hand_lock_captures_level_reference_and_preserves_right_hand() -> None:
+def test_bc021_left_hand_lock_is_disabled_by_default_for_physical_evaluation() -> None:
+    from handson.sim.isaaclab import b320_bc021_env
+
+    assert b320_bc021_env._BC021_LEFT_HAND_LOCK_ENABLED is False
     env = HandsOnB320BC021IsaacLabEnv(
         TASK_NAME,
         launch_isaac=False,
@@ -160,21 +163,26 @@ def test_bc021_left_hand_lock_captures_level_reference_and_preserves_right_hand(
                 "left_face_normal_w": np.asarray([0.0, -1.0, 0.0]),
             }
         )
-        assert env._bc021_left_hand_lock_active is True
-        assert env._bc021_left_hand_lock_frame == 23
+        assert env._bc021_left_hand_lock_active is False
+        assert env._bc021_left_hand_lock_frame is None
 
         env._left_tcp_pose = left_tcp + 0.10
         env._left_hand = left_hand + 0.10
         env._right_tcp_pose = right_tcp + 0.10
-        assert env._bc021_clamp_left_hand_lock() is True
-        np.testing.assert_array_equal(env._left_tcp_pose, left_tcp)
-        np.testing.assert_array_equal(env._left_hand, left_hand)
+        assert env._bc021_clamp_left_hand_lock() is False
+        np.testing.assert_array_equal(env._left_tcp_pose, left_tcp + 0.10)
+        np.testing.assert_array_equal(env._left_hand, left_hand + 0.10)
         np.testing.assert_array_equal(env._right_tcp_pose, right_tcp + 0.10)
     finally:
         env.close()
 
 
-def test_bc021_left_hand_lock_requires_height_level_and_blue_face_right() -> None:
+def test_bc021_left_hand_lock_requires_height_level_and_blue_face_right(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from handson.sim.isaaclab import b320_bc021_env
+
+    monkeypatch.setattr(b320_bc021_env, "_BC021_LEFT_HAND_LOCK_ENABLED", True)
     env = HandsOnB320BC021IsaacLabEnv(
         TASK_NAME,
         launch_isaac=False,
@@ -234,7 +242,7 @@ def test_bc021_left_hand_lock_requires_height_level_and_blue_face_right() -> Non
         env.close()
 
 
-def test_bc021_left_hand_lock_reapplies_the_live_drive_target_after_latch() -> None:
+def test_bc021_left_hand_lock_does_not_reapply_drive_target_when_disabled() -> None:
     env = HandsOnB320BC021IsaacLabEnv(
         TASK_NAME,
         launch_isaac=False,
@@ -249,10 +257,8 @@ def test_bc021_left_hand_lock_reapplies_the_live_drive_target_after_latch() -> N
         env._bc021_left_hand_lock_target_applied = False
         env._apply_joint_targets = lambda: calls.append(1)
         env._prepare_physics_substep_joint_targets(0, 4)
-        assert calls == [1]
-        assert env._bc021_left_hand_lock_target_applied is True
-        env._prepare_physics_substep_joint_targets(1, 4)
-        assert calls == [1]
+        assert calls == []
+        assert env._bc021_left_hand_lock_target_applied is False
     finally:
         env.close()
 

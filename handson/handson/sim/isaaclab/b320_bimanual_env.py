@@ -266,6 +266,7 @@ _CARTON_RECORDED_FORCE_MAX_N = 10.0
 # prediction.  If either says the hand would cross 10 N, only that hand's
 # compressive horizontal velocity component is rejected.  The benchmark's
 # formal failure ceiling remains 12 N.
+_CARTON_BILATERAL_ASSIST_ENABLED = False
 _CARTON_FORCE_VELOCITY_GUARD_N = 10.0
 _CARTON_FORCE_GUARD_MIN_STIFFNESS_N_PER_M = 10_000.0
 _CARTON_FORCE_GUARD_RATE_MEMORY_SECONDS = 0.10
@@ -4633,7 +4634,7 @@ class HandsOnB320BimanualIsaacLabEnv(HandsOnABCIsaacLabEnv):
 
     def _apply_operator_action_extras(self, action) -> None:
         super()._apply_operator_action_extras(action)
-        if self.task_name == "t10_lift_carton":
+        if self.task_name == "t10_lift_carton" and _CARTON_BILATERAL_ASSIST_ENABLED:
             if self._b320_carton_bilateral_lock_active:
                 self._apply_carton_bilateral_common_motion_guard()
             else:
@@ -4649,7 +4650,7 @@ class HandsOnB320BimanualIsaacLabEnv(HandsOnABCIsaacLabEnv):
             substep_index,
             substep_count,
         )
-        if self.task_name != "t10_lift_carton":
+        if self.task_name != "t10_lift_carton" or not _CARTON_BILATERAL_ASSIST_ENABLED:
             return route
         if callable(
             getattr(self, "_handson_pre_physics_substep_callback", None)

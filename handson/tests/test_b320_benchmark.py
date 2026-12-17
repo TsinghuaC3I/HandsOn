@@ -4155,9 +4155,41 @@ def test_bc004_force_velocity_guard_learns_contact_direction_and_force_rate() ->
     assert env._b320_contact_force_rise_rate_n_s["left"] > 0.0
 
 
+def test_bc004_carton_guards_are_disabled_by_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from handson.sim.isaaclab import b320_bimanual_env
+
+    assert b320_bimanual_env._CARTON_BILATERAL_ASSIST_ENABLED is False
+    env = _rigid_env("t10_lift_carton")
+    calls: list[str] = []
+    monkeypatch.setattr(
+        env,
+        "_apply_carton_prelock_lift_guard",
+        lambda: calls.append("prelock") or True,
+    )
+    monkeypatch.setattr(
+        env,
+        "_apply_carton_bilateral_common_motion_guard",
+        lambda **_kwargs: calls.append("bilateral") or True,
+    )
+    monkeypatch.setattr(env, "_apply_joint_targets", lambda: calls.append("ik"))
+    env._launch_isaac = True
+
+    env._apply_operator_action_extras(np.zeros(54, dtype=np.float64))
+    route = env._prepare_physics_substep_joint_targets(1, 4)
+
+    assert calls == []
+    assert "bc004_prelock_lift_guard" not in route
+    assert "bc004_bilateral_common_motion_guard" not in route
+
+
 def test_bc004_prelock_lift_guard_replans_at_physics_substep_rate(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from handson.sim.isaaclab import b320_bimanual_env
+
+    monkeypatch.setattr(b320_bimanual_env, "_CARTON_BILATERAL_ASSIST_ENABLED", True)
     env = _rigid_env("t10_lift_carton")
     calls: list[str] = []
 
@@ -4187,6 +4219,9 @@ def test_bc004_prelock_lift_guard_replans_at_physics_substep_rate(
 def test_bc004_bilateral_guard_runs_after_prelock_lift_guard(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from handson.sim.isaaclab import b320_bimanual_env
+
+    monkeypatch.setattr(b320_bimanual_env, "_CARTON_BILATERAL_ASSIST_ENABLED", True)
     env = _rigid_env("t10_lift_carton")
     calls: list[str] = []
     monkeypatch.setattr(
@@ -4704,6 +4739,9 @@ def test_bc004_locked_overpressure_rebases_both_hands_and_unloads_loaded_side(
 def test_bc004_locked_common_motion_bypasses_individual_normal_guard(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from handson.sim.isaaclab import b320_bimanual_env
+
+    monkeypatch.setattr(b320_bimanual_env, "_CARTON_BILATERAL_ASSIST_ENABLED", True)
     env = _rigid_env("t10_lift_carton")
     calls: list[str] = []
     env._b320_carton_bilateral_lock_active = True
