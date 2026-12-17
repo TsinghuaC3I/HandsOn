@@ -62,8 +62,10 @@ from handson.sim.isaaclab.fu015_collection_env import (
     _BASE_FRONT_PROXY_SIZE_M,
     _BASE_FRONT_PROXY_UPPER_M,
     _HINGE_CLOSED_LOCK_WINDOW_DEG,
+    _HINGE_DRIVE_DAMPING,
     _HINGE_DRIVE_MAX_FORCE,
     _HINGE_DRIVE_STIFFNESS,
+    _HINGE_JOINT_FRICTION,
     _KITCHEN_PREVIEW_ASSET_RELATIVE_PATH,
     _KITCHEN_PREVIEW_ASSET_SHA256,
     _KITCHEN_PREVIEW_ENV,
@@ -311,8 +313,8 @@ def test_b320_fu015_downward_contact_cannot_request_opening_assist() -> None:
     source = inspect.getsource(
         HandsOnFU015IsaacLabEnv._after_task_physics_substep
     )
-    assert "owner_ready and self._fu015_right_opening_intent" in source
-    assert "if self._fu015_assist_active" in source
+    assert "self._fu015_assist_active = False" in source
+    assert "_set_hinge_drive_target" not in source
 
 
 def test_b320_fu015_hinge_motion_requires_display_contact_and_safe_intent() -> None:
@@ -349,7 +351,7 @@ def test_b320_fu015_hinge_motion_requires_display_contact_and_safe_intent() -> N
     )
 
 
-def test_b320_fu015_contact_lock_is_a_pre_physics_joint_constraint() -> None:
+def test_b320_fu015_passive_hinge_has_no_contact_lock_or_spring_assist() -> None:
     shared_step_source = inspect.getsource(
         HandsOnFU015IsaacLabEnv.__mro__[1]._step_isaaclab
     )
@@ -357,19 +359,19 @@ def test_b320_fu015_contact_lock_is_a_pre_physics_joint_constraint() -> None:
         shared_step_source.index("_sim.step")
     )
 
-    lock_source = inspect.getsource(HandsOnFU015IsaacLabEnv._set_hinge_contact_lock)
-    assert "set_dof_limits" in lock_source
-    assert "set_dof_positions" not in lock_source
-    assert "limits[:, 0, 0]" in lock_source
-    assert "limits[:, 0, 1] = hold_angle_rad" in lock_source
-    assert "_set_hinge_drive_target(desired_hold_deg)" in lock_source
-
     pre_step_source = inspect.getsource(
         HandsOnFU015IsaacLabEnv._before_task_physics_substep
     )
-    assert "_hinge_motion_allowed" in pre_step_source
-    assert "_set_hinge_contact_lock" in pre_step_source
+    assert "_set_hinge_contact_lock" not in pre_step_source
+    assert "self._fu015_hinge_contact_lock_active = False" in pre_step_source
     assert 'get("right_display_contact", False)' in pre_step_source
+
+    spawn_source = inspect.getsource(
+        HandsOnFU015IsaacLabEnv._spawn_task_specific_assets
+    )
+    assert "CreateJointFrictionAttr().Set(_HINGE_JOINT_FRICTION)" in spawn_source
+    assert "CreateStiffnessAttr(_HINGE_DRIVE_STIFFNESS)" in spawn_source
+    assert "CreateDampingAttr(_HINGE_DRIVE_DAMPING)" in spawn_source
 
 
 def test_b320_fu015_contact_lock_holds_live_angle_and_clears_spring() -> None:
@@ -721,15 +723,11 @@ def test_b320_fu015_tucks_only_left_finger4_during_opening() -> None:
     assert np.allclose(opening, settled)
 
 
-def test_b320_fu015_assist_ramp_fits_task_timeout() -> None:
-    physics_substeps_per_action = 4
-    opening_action_steps = TIMEOUT_STEPS - SUCCESS_HOLD_STEPS - 300
-    degrees_per_action = (
-        _ASSIST_DEGREES_PER_PHYSICS_STEP * physics_substeps_per_action
-    )
-    assert degrees_per_action <= 0.40
-    assert degrees_per_action * opening_action_steps >= TARGET_OPEN_DEG - 11.0
-    assert 18.0 < _HINGE_DRIVE_STIFFNESS <= 36.0
+def test_b320_fu015_hinge_is_purely_passive_damped_without_opening_assist() -> None:
+    assert _ASSIST_DEGREES_PER_PHYSICS_STEP == pytest.approx(0.0)
+    assert _HINGE_DRIVE_STIFFNESS == pytest.approx(0.0)
+    assert _HINGE_DRIVE_DAMPING > 0.0
+    assert _HINGE_JOINT_FRICTION > 0.0
     assert 3.0 < _HINGE_DRIVE_MAX_FORCE <= 4.0
 
 

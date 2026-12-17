@@ -64,32 +64,20 @@ from .realistic_kitchen_scene import (
 
 
 _TABLE_SUPPORT_GAP_M = 0.001
-# With the reachable fixed-wrist trajectory, stiffness 6.0, 9.0, and 18.0
-# settled at 95.29, 95.49, and 96.02 degrees while all role contacts and the
-# base remained stable.  At stiffness 18 the spring output is already about
-# 2.82 against the 3.0 cap.  Keep the spring decisively inside a modest 4.0
-# limit so motion remains bounded by that explicit contact-gated force.
-_HINGE_DRIVE_STIFFNESS = 36.0
+# Use a purely passive damped hinge (zero spring stiffness, zero opening motor
+# assist, and light passive Coulomb friction) with gravity-compensated display
+# balance so the lid never self-opens on incidental contact and only moves when
+# physically driven by hand contact.
+_HINGE_DRIVE_STIFFNESS = 0.0
 _HINGE_DRIVE_DAMPING = 1.2
 _HINGE_DRIVE_MAX_FORCE = 4.0
+_HINGE_JOINT_FRICTION = 0.15
 _BASE_FIXED_JOINT_PATH = f"{BASE_BODY_PATH}/world_fixed_joint"
-# A downward approach must not accumulate an opening-drive target merely
-# because it touches the closed display.  Requiring 0.2 mm of upward TCP
-# command per 30 Hz frame rejects stationary/downward tracker noise while
-# remaining far below the intentional hinge-arc motion used for collection.
+# Diagnostic threshold retained for telemetry; active hinge opening assist is
+# disabled (_ASSIST_DEGREES_PER_PHYSICS_STEP == 0.0).
 _RIGHT_OPENING_INTENT_MIN_DELTA_M = 0.0002
-# At the closed stop, contact plus a deliberate lift is required before the
-# joint brake releases.  Away from this small window, exact right-display
-# contact alone permits physical hinge motion.
 _HINGE_CLOSED_LOCK_WINDOW_DEG = 0.25
-# The former 0.15 deg/substep advanced 0.6 degrees within one control interval.
-# At the live 13.53-degree reset the display then moved away from the held wrist
-# between action updates, repeatedly broke the exact-owner gate, and fell back
-# around 17 degrees.  Limit the change to 0.4 degrees per control interval so
-# the tracked hand can retain contact.  Even from the 11-degree reset boundary,
-# this rate can reach 105 degrees and complete the 15-step hold before the
-# unchanged 660-step timeout.
-_ASSIST_DEGREES_PER_PHYSICS_STEP = 0.40 * CONTROL_HZ / PHYSICS_HZ
+_ASSIST_DEGREES_PER_PHYSICS_STEP = 0.0
 _DISPLAY_TOP_EDGE_BAND_M = 0.045
 _TOUCHPAD_POINT_MARGIN_M = 0.004
 _FRONT_PROXY_POINT_MARGIN_M = 0.001
@@ -530,7 +518,7 @@ class HandsOnFU015IsaacLabEnv(HandsOnABCIsaacLabEnv):
         self._fu015_right_command_delta_z_m = 0.0
         self._fu015_right_opening_intent = False
         self._fu015_right_display_contact_active = False
-        self._fu015_hinge_contact_lock_active = True
+        self._fu015_hinge_contact_lock_active = False
         self._fu015_hinge_lock_angle_deg = float(
             self._fu015_reset.hinge_angle_deg
         )
@@ -769,9 +757,11 @@ class HandsOnFU015IsaacLabEnv(HandsOnABCIsaacLabEnv):
         # this fixed articulation during reset, but contacts cannot move it while
         # an episode is running.
         _author_fu015_fixed_base_articulation(self._stage, base)
-        # The source display is intentionally gravity-compensated.  It remains
-        # a dynamic articulation link and all opening motion is solved by PhysX.
+        # The display is gravity-balanced with a purely passive damped/friction
+        # hinge (stiffness == 0, no opening assist, fixed physical joint limits).
         PhysxSchema.PhysxRigidBodyAPI.Apply(display).CreateDisableGravityAttr(True)
+        hinge_physx_api = PhysxSchema.PhysxJointAPI.Apply(joint)
+        hinge_physx_api.CreateJointFrictionAttr().Set(_HINGE_JOINT_FRICTION)
         drive = UsdPhysics.DriveAPI.Get(joint, "angular")
         if not drive:
             drive = UsdPhysics.DriveAPI.Apply(joint, "angular")
@@ -1072,7 +1062,7 @@ class HandsOnFU015IsaacLabEnv(HandsOnABCIsaacLabEnv):
         self._fu015_right_command_delta_z_m = 0.0
         self._fu015_right_opening_intent = False
         self._fu015_right_display_contact_active = False
-        self._fu015_hinge_contact_lock_active = True
+        self._fu015_hinge_contact_lock_active = False
         self._fu015_hinge_lock_angle_deg = float(
             self._fu015_reset.hinge_angle_deg
         )
@@ -1818,23 +1808,9 @@ class HandsOnFU015IsaacLabEnv(HandsOnABCIsaacLabEnv):
         self._fu015_right_display_contact_active = bool(
             self._fu015_last_metrics.get("right_display_contact", False)
         )
-        hinge_angle_deg = float(np.rad2deg(self._fu015_hinge_angle()))
-        motion_allowed = _hinge_motion_allowed(
-            right_display_contact=self._fu015_right_display_contact_active,
-            hinge_angle_deg=hinge_angle_deg,
-            opening_intent=self._fu015_right_opening_intent,
-        )
-        if motion_allowed:
-            self._set_hinge_contact_lock(False)
-        elif self._fu015_hinge_contact_lock_active:
-            self._set_hinge_contact_lock(
-                True,
-                hold_angle_deg=self._fu015_hinge_lock_angle_deg,
-            )
-        else:
-            # This is a dynamic joint brake: the current angle becomes equal
-            # lower/upper PhysX limits.  No pose or velocity is teleported.
-            self._set_hinge_contact_lock(True, hold_angle_deg=hinge_angle_deg)
+        # Passive damped hinge: keep physical travel limits [-HINGE_TRAVEL_DEG, 0]
+        # unmodified during stepping (no dynamic contact-loss joint brake).
+        self._fu015_hinge_contact_lock_active = False
 
     def _after_task_physics_substep(self) -> None:
         self._fu015_stability_probe_substeps += 1
@@ -1996,30 +1972,10 @@ class HandsOnFU015IsaacLabEnv(HandsOnABCIsaacLabEnv):
         owner_ready = False
         for _ in range(control_substeps):
             owner_ready = self._fu015_bilateral_owner_gate.update(owner_sample)
-        # Ownership/contact remains the success gate.  Opening intent is a
-        # separate control gate: a hand pressing down on the closed lid can
-        # own the contact, but must never wind up the opening spring.
-        self._fu015_assist_active = bool(
-            owner_ready and self._fu015_right_opening_intent
-        )
-        assist_increment_deg = 0.0
-        if self._fu015_assist_active:
-            self._fu015_assist_substeps += control_substeps
-            assist_increment_deg = (
-                _ASSIST_DEGREES_PER_PHYSICS_STEP * control_substeps
-            )
-        next_target_deg = _next_hinge_drive_target_deg(
-            current_angle_deg=float(np.rad2deg(self._fu015_hinge_angle())),
-            drive_target_deg=self._fu015_drive_target_deg,
-            task_target_deg=float(self._fu015_reset.target_open_deg),
-            assist_increment_deg=assist_increment_deg,
-        )
-        if not math.isclose(
-            next_target_deg,
-            self._fu015_drive_target_deg,
-            abs_tol=1e-6,
-        ):
-            self._set_hinge_drive_target(next_target_deg)
+        # Active hinge opening assist is disabled: the hinge is purely passive
+        # (stiffness == 0, damping == _HINGE_DRIVE_DAMPING, friction ==
+        # _HINGE_JOINT_FRICTION) and never advances a drive target.
+        self._fu015_assist_active = False
 
     def _compute_success_now(self) -> bool:
         metrics = self._fu015_last_metrics or self._refresh_fu015_metrics()
@@ -2246,7 +2202,9 @@ class HandsOnFU015IsaacLabEnv(HandsOnABCIsaacLabEnv):
             ),
             "fu015_left_robot_base_x_offset_m": _LEFT_ROBOT_BASE_X_OFFSET_M,
             "fu015_hinge_drive_stiffness": _HINGE_DRIVE_STIFFNESS,
+            "fu015_hinge_drive_damping": _HINGE_DRIVE_DAMPING,
             "fu015_hinge_drive_max_force": _HINGE_DRIVE_MAX_FORCE,
+            "fu015_hinge_joint_friction": _HINGE_JOINT_FRICTION,
             "fu015_hinge_drive_target_deg": float(self._fu015_drive_target_deg),
             "fu015_contact_gated_assist_active": bool(self._fu015_assist_active),
             "fu015_contact_gated_assist_substeps": int(self._fu015_assist_substeps),
