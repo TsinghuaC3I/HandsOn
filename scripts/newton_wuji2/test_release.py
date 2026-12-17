@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,6 +16,27 @@ CODE = Path(__file__).resolve().parent
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_patch_applies_once_to_runtime_inside_checkout(self):
+        with tempfile.TemporaryDirectory() as folder:
+            checkout = Path(folder)
+            subprocess.run(['git', 'init', '-q', str(checkout)], check=True)
+            runtime = checkout / 'nested' / 'runtime'
+            runtime.mkdir(parents=True)
+            target = runtime / 'camera.py'
+            target.write_text('shared\n')
+            script = checkout / 'prepare_runtime.py'
+            shutil.copyfile(CODE / script.name, script)
+            (checkout / 'wrist_visibility.patch').write_text(
+                '--- a/camera.py\n+++ b/camera.py\n@@ -1 +1 @@\n-shared\n+per_sensor\n')
+            apply_fix = runpy.run_path(str(script))['apply_wrist_visibility_fix']
+            first = apply_fix(runtime)
+            self.assertEqual(target.read_text(), 'per_sensor\n')
+            self.assertEqual(apply_fix(runtime), first)
+            target.write_text('incompatible\n')
+            with self.assertRaises(subprocess.CalledProcessError):
+                apply_fix(runtime)
+            self.assertEqual(target.read_text(), 'incompatible\n')
+
     def test_selection_is_per_task_complete_and_tie_stable(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

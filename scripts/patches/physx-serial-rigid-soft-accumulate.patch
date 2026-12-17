@@ -1,0 +1,43 @@
+--- a/physx/source/gpusimulationcontroller/src/CUDA/softBody.cu
++++ b/physx/source/gpusimulationcontroller/src/CUDA/softBody.cu
+@@ -1988,11 +1988,26 @@
+ 
+ 	PxgVelocityReader velocityReader(prePrepDesc, solverCoreDesc, artiCoreDesc, sharedDesc, numSolverBodies);
+ 
+-	for(PxU32 i = 0; i < nbIterationsPerBlock; ++i)
++	// Diagnostic for small TGS rigid-volume contact sets with a fixed row order.
++	// All 32 lanes of warp 0 survive; every other warp returns as a whole.
++	const bool serialTGS = isTGS && tNumContacts <= 4096u;
++	if(serialTGS && (blockIdx.x != 0 || idx >= 32u))
++		return;
++	const PxU32 iterations = serialTGS ? tNumContacts : nbIterationsPerBlock;
++
++	for(PxU32 i = 0; i < iterations; ++i)
+ 	{
+-		const PxU32 workIndex = i * blockDim.x + idx + nbIterationsPerBlock * blockIdx.x * blockDim.x;
+-
+-		if(workIndex >= tNumContacts)
++		const PxU32 workIndex = serialTGS ? i : i * blockDim.x + idx + nbIterationsPerBlock * blockIdx.x * blockDim.x;
++
++		if(serialTGS)
++		{
++			// Finish the previous row before the next owner starts. The packed
++			// constraint fetches inside initialize() use the physical lane ID.
++			__syncwarp(0xffffffffu);
++			if(threadIndexInWarp != (workIndex & 31u))
++				continue;
++		}
++		else if(workIndex >= tNumContacts)
+ 			return;
+ 
+ 		PxgFemOtherContactInfo& contactInfo = contactInfos[workIndex];
+@@ -2055,6 +2070,9 @@
+ 			femCollision.writeRigidBody(rigidDeltaVel, deltaLinVel0, deltaAngVel0, workIndex, workIndex + tNumContacts, count);
+ 		}
+ 	}
++	// Full-warp rendezvous after the last row, including partial row groups.
++	if(serialTGS)
++		__syncwarp(0xffffffffu);
+ }
+ 
+ //solve collision between soft body and primitives based on the sorted contact by rigid id

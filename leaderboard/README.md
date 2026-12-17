@@ -6,7 +6,7 @@ sent as a pull request. The table shows who produced each score:
 
 | Evaluated by | Meaning |
 | --- | --- |
-| **HandsOn team** | Evaluated by the maintainers (paper models, GPT-6, GPT-6.2 Astra, Fable 5.2). |
+| **HandsOn team** | Evaluated by the maintainers (paper models, GPT-6, GPT-6.2 Astra, GPT-6.3 Astra, Fable 5.2). |
 | **Submitting team** (for example, GigaAI Team) | Run by its authors with the released evaluator, checked by CI and reviewed by the maintainers. Ranked with the other entries. |
 
 Listed systems release their code, weights and a technical report (see

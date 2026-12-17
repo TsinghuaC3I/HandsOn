@@ -1,15 +1,31 @@
 #!/usr/bin/env python3
-"""Resolve machine-local shader paths in the checked runtime without changing geometry."""
+"""Prepare the pinned runtime's shader paths and per-camera wrist visibility."""
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def apply_wrist_visibility_fix(root):
+    # The published tar pins the collection-era camera calibration along with
+    # its original shared mask. Backport only the per-sensor capture change.
+    patch = Path(__file__).with_name('wrist_visibility.patch').resolve()
+    # A runtime unpacked under a HandsOn checkout is a standalone patch root.
+    # Otherwise git apply can skip every file outside its current prefix.
+    env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(root.resolve().parent))
+    apply = ['git', 'apply', '--whitespace=nowarn']
+    if subprocess.run([*apply, '--reverse', '--check', str(patch)], cwd=root,
+                      env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+        subprocess.run([*apply, str(patch)], cwd=root, env=env, check=True)
+    return sha(patch)
 
 
 def prepare(root):
@@ -19,8 +35,6 @@ def prepare(root):
         # Pip Isaac Sim exposes USD only after Kit initializes. For this CPU
         # path-only preparation, load its own USD extension in a fresh process.
         import importlib.util
-        import os
-        import subprocess
         if os.environ.get('HANDSON_USD_PREPARE_BOOTSTRAPPED'):
             raise
         spec = importlib.util.find_spec('isaacsim')
@@ -95,9 +109,11 @@ def prepare(root):
     text = text.replace('task_root = Path(os.environ["DEXJOCO_WUJI2_VISUAL_REPORT"]).parents[2]',
                         'task_root = Path(os.environ["HANDSON_WUJI2_RUNTIME"])')
     replay.write_text(text)
+    visibility_sha = apply_wrist_visibility_fix(root)
     receipt = {'source_manifest_sha256': sha(original_path), 'manifest_sha256': sha(manifest_path),
         'profile_sha256': sha(profile_path), 'mdl_sha256': sha(mdl),
-        'relocations': relocations, 'change_scope': 'Asset path attributes and runtime path lookup only; no mesh points, normals, UVs, materials or physics values modified.'}
+        'wrist_visibility_patch_sha256': visibility_sha,
+        'relocations': relocations, 'change_scope': 'Asset paths, runtime lookup and per-camera wrist visibility.'}
     (root / 'PORTABLE_RUNTIME.json').write_text(json.dumps(receipt, indent=2) + '\n')
     print(json.dumps({k: v for k, v in receipt.items() if k != 'relocations'}), flush=True)
 

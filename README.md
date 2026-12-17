@@ -34,8 +34,11 @@ visual and goal-preserving prompt randomization.
 </p>
 
 > 📦 **Dataset releases:** The paper corpus contains **18,000 PhysX/Wuji1 demonstrations**.
-> The [Newton + Wuji2 addition](docs/newton-wuji2-dataset.md) contains **10,000 raw trajectories**,
-> selected as the shortest 200 per Core task, with matching V16 rendering code.
+> [Per-frame object and robot states](scripts/physx_wuji1/README.md) are available for every paper episode.
+> Two Newton releases add **10,000 raw trajectories each** for
+> [Wuji Hand 2](docs/newton-wuji2-dataset.md) and
+> [Sharpa Wave W02](scripts/newton_sharpa_w02/README.md).
+> Each release contains 200 trajectories per Core task.
 
 - 🎯 **Core-50** — 50 tasks with demonstrations and execution tests, spanning
   functional tool use, numerical and spatial grounding, articulation,
@@ -46,6 +49,10 @@ visual and goal-preserving prompt randomization.
 
 ## 📰 News
 
+- **2026-12-12 — PhysX/Wuji1 privileged states.** [Download recorded poses, velocities and joint states](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/physx_wuji1_states) for 6,053,555 frames. The [three-view RGB-D tool](scripts/physx_wuji1/README.md) reconstructs selected frames from measured states and checks them against the original videos.
+- **2026-12-12 — GPT-6.3 Astra results.** The zero-shot `move_eef` controller succeeded on 110 of 660 trials (16.7%) with a 100-call budget per trial. See the [results and protocol](docs/gpt63-astra-results.md).
+- **2026-12-12 — Newton visual replay for all 50 Core tasks.** [Wuji Hand 2](docs/newton-wuji2-dataset.md#render-the-three-camera-videos) and [Sharpa Wave W02](scripts/newton_sharpa_w02/README.md#render) now use the same HandsOn task scenes and calibrated cameras. Each wrist camera keeps the opposite wrist visible. See the [per-task checks and occlusion notes](scripts/newton_render/README.md).
+- **2026-12-12 — ROKAE AR5 + Sharpa Wave W02.** Released [10,000 raw Newton trajectories](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/newton_sharpa_w02) recorded with SolverSteel at 30 Hz. See the [three-view renderer](scripts/newton_sharpa_w02/README.md) and [folding fan example](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/newton_sharpa_w02/examples/task48).
 - **2026-12-06 — First community leaderboard entry.** [GigaWorld-Policy-0.6](leaderboard/submissions/20261204_gigaai_gigaworld-policy-0.6) from GigaAI Team joins the [leaderboard](https://llltttwww.github.io/HandsOn-website/leaderboard.html) with 23.4% overall success.
 - **2026-11-28 — GPT-6.2 Astra results.** Zero-shot with `move_eef` and a 100-call budget: 51/660 (7.7%) overall; [results and protocol](docs/gpt62-astra-results.md).
 - **2026-11-17 — Open leaderboard submissions.** Other teams can submit results under the frozen `handson-eval-v1` protocol; see the [submission guide](leaderboard/README.md).
@@ -66,7 +73,9 @@ visual and goal-preserving prompt randomization.
 | [Default rendering](docs/rendering.md) | Asset and capture contracts of the default appearance |
 | [Newton evaluation](docs/newton-evaluation.md) | Optional Newton backend for insert-peg and place-fruit-in-bucket |
 | [Newton + Wuji2 trajectories](docs/newton-wuji2-dataset.md) | 10,000 raw trajectories from 50 tasks, three-view rendering, and [recording-era Newton physical replay](docs/newton-wuji2-dataset.md#physical-replay) |
+| [Newton + Sharpa Wave W02 trajectories](scripts/newton_sharpa_w02/README.md) | Download one shard, prepare W02 visuals and render recorded poses in the HandsOn scene. See [task coverage](scripts/newton_sharpa_w02/README.md#coverage). |
 | [Expert replay](docs/expert-replay.md) | Replaying released expert episodes, with tested scope and limits |
+| [PhysX/Wuji1 states and RGB-D](scripts/physx_wuji1/README.md) | Read a pose by public episode and frame, reconstruct three views, and compare with the original videos |
 | [Leaderboard](docs/leaderboard.md) · [submission guide](leaderboard/README.md) | The unified table, its protocol and how to submit |
 
 ## 🗂️ Repository layout
@@ -229,14 +238,15 @@ The installed-package validation results, task matrix and three-view samples are
 
 ## 💾 Dataset
 
-The Hugging Face repository contains two separate releases: the paper
-**PhysX/Wuji1** LeRobot corpus and the **Newton/Wuji2** raw trajectory addition.
-The latter includes its selection manifests and a reproducible three-view renderer.
+The Hugging Face repository hosts the paper corpus and two raw Newton releases.
+Each Newton release has its own selection manifest and rendering instructions.
 
 | Backend | Release status | Contents |
 |---|---|---|
 | **PhysX** | Released: [`HandsOn-Datasets`](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets) | 18,000 curated trajectories (15,178 train / 2,822 validation), in LeRobot v2.1 format |
+| **PhysX/Wuji1 supplement** | [Privileged states](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/physx_wuji1_states) | The same 18,000 episodes with per-frame object and robot states, [RGB-D samples and rendering instructions](scripts/physx_wuji1/README.md) |
 | **Newton + Wuji2** | Released: [`newton_wuji2/`](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/newton_wuji2) | 10,000 raw trajectories, shortest 200 per Core task; [three-view rendering](docs/newton-wuji2-dataset.md) |
+| **Newton + Sharpa Wave W02** | Released: [`newton_sharpa_w02/`](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/newton_sharpa_w02) | 10,000 raw SolverSteel trajectories, 5,439,036 steps at 30 Hz. [Download and visual replay](scripts/newton_sharpa_w02/README.md) |
 
 The PhysX paper corpus contains 18,000 trajectories / 6,053,555 timesteps at 30 Hz, with three synchronized
 RGB streams per episode (front 854×480, two wrist views at 848×480).  The
@@ -245,7 +255,8 @@ provenance manifests used for the manuscript's checksums.
 
 ```bash
 pip install "huggingface_hub[cli]"
-hf download Cyan666/HandsOn-Datasets --repo-type=dataset --local-dir ./handson-data
+hf download Cyan666/HandsOn-Datasets --repo-type=dataset --local-dir ./handson-data \
+  --exclude "newton_wuji2/*" "newton_sharpa_w02/*" "physx_wuji1_states/*"
 ```
 
 `meta/info.json` describes the feature schema; `code/training_reader.py`
@@ -311,8 +322,9 @@ measured evidence, or the task is rejected.
 The [interactive leaderboard](https://llltttwww.github.io/HandsOn-website/leaderboard.html) ranks every entry by Core-50, Transfer-16
 and the 66-task overall average, with each model's organization, type and
 protocol; [docs/leaderboard.md](docs/leaderboard.md) keeps a Markdown copy of the ranking.
-Prompted-controller entries link their per-task results and protocols:
-[GPT-6](docs/gpt6-results.md), [GPT-6.2 Astra](docs/gpt62-astra-results.md) and
+Per-task results and protocols are available for
+[GPT-6](docs/gpt6-results.md), [GPT-6.2 Astra](docs/gpt62-astra-results.md),
+[GPT-6.3 Astra](docs/gpt63-astra-results.md) and
 [Fable 5.2](docs/fable52-results.md).
 
 To submit your own results, run the `handson-eval-v1` trials with
@@ -356,10 +368,12 @@ and language protocol.
 | Evaluation configs | `configs/multi_task/*.yaml` |
 | GPT-6 660-trial results | [Protocol and results](docs/gpt6-results.md), [JSON](docs/results/gpt6-results-20261019.json) |
 | GPT-6.2 Astra 660-trial results | [Protocol and results](docs/gpt62-astra-results.md), [JSON](docs/results/gpt62-astra-call100.json) |
+| GPT-6.3 Astra 660-trial results | [Protocol and results](docs/gpt63-astra-results.md), [JSON](docs/results/gpt63-astra-call100.json) |
 | Fable 5.2 call-100 results | [Protocol and results](docs/fable52-results.md), [JSON](docs/results/fable52-call100.json) |
 | Task acceptance evidence | `taskdev/tasks/*/validation_report.yaml` |
 | PhysX demonstration dataset | [Hugging Face](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets) |
 | Newton + Wuji2 demonstration dataset | [10,000 raw trajectories](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/newton_wuji2) · [rendering method](docs/newton-wuji2-dataset.md) |
+| Newton + Sharpa Wave W02 demonstration dataset | [10,000 raw trajectories](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/newton_sharpa_w02) · [visual replay and coverage](scripts/newton_sharpa_w02/README.md) |
 | Policy checkpoints | not redistributed; see the manuscript |
 
 Determinism: seed-only evaluation uses `--seed` for native reset-layout sampling.

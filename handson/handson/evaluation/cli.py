@@ -8,6 +8,19 @@ import tempfile
 import os
 from pathlib import Path
 
+DETERMINISTIC_WORKER_ENV = {
+    "PYTHONHASHSEED": "0",
+    "PXR_WORK_THREAD_LIMIT": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+}
+
+
+def worker_environment(base_env=None):
+    """Return a deterministic single-threaded worker environment for USD/Kit startup."""
+    env = dict(os.environ if base_env is None else base_env)
+    env.update(DETERMINISTIC_WORKER_ENV)
+    return env
+
 
 def main():
     from handson.tasks import CONFIG_MAPPING
@@ -153,6 +166,7 @@ def main():
                                          suffix=".log", delete=False) as log:
             log_path = Path(log.name)
             child = subprocess.Popen([sys.executable, "-m", "handson.evaluation", *sys.argv[1:], "--worker"],
+                                     env=worker_environment(),
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                      errors="replace")
             try:
