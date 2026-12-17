@@ -107,6 +107,8 @@ _AS019_HIDDEN_STATE_REPLAY_ATOL = 1.0e-6
 # handover.  Keep the state fields and assist-anchor bookkeeping intact while
 # bypassing only that target-freeze path in the live task.
 _AS019_RECEIVER_PINCH_FREEZE_ENABLED = False
+_AS019_EXTERNAL_WRENCH_ASSIST_ENABLED = False
+_AS019_SLIDER_WRIST_LOCK_ENABLED = False
 # Haorui can occasionally return a valid but different IK branch when the
 # wrist orientation crosses a near-singular pose.  AS019 is a physical
 # handover: a branch switch is unsafe even when the solver's output is finite
@@ -1756,6 +1758,8 @@ class AS019ScrewdriverHandoverEnv(BimanualAssemblyIsaacLabEnv):
     def _slider_wrist_lock_active(self, side: str) -> bool:
         """Return whether a live owner must ignore wrist-rotation commands."""
 
+        if not _AS019_SLIDER_WRIST_LOCK_ENABLED:
+            return False
         return bool(
             self._as019_slider_orientation_latched
             and side in self._as019_slider_hand_orientation_locks
@@ -3768,7 +3772,7 @@ class AS019ScrewdriverHandoverEnv(BimanualAssemblyIsaacLabEnv):
     def _as019_pre_substep(self, _index: int, _count: int) -> None:
         if self._scene is None or self._torch is None:
             return
-        if self._as019_failure_reason:
+        if self._as019_failure_reason or not _AS019_EXTERNAL_WRENCH_ASSIST_ENABLED:
             if self._as019_wrench_active:
                 try:
                     self._scene["peg"].permanent_wrench_composer.reset()
