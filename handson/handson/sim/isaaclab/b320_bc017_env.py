@@ -36,6 +36,7 @@ from .b320_bc017_contract import (
 )
 from .b320_bc017_scene import (
     BC017_ASSET_ORIENTATION_WXYZ,
+    BC017_ASSET_ROOT_PATH,
     BC017_ASSET_TRANSLATION_M,
     BC017_DOF_NAMES,
     BC017_DRAWER_JOINT_NAMES,
@@ -101,6 +102,103 @@ _USD_LIMIT_ABS_TOLERANCE_M = 1.0e-7
 # ordinary collision, friction, and the hand's commanded articulation.
 _BC017_HANDLE_CONTACT_ZONE_MARGIN_M = 0.0025
 _BC017_HANDLE_SURFACE_TOLERANCE_M = 0.0015
+
+# Newton does not import the PhysX passive joint fields from the composed USD.
+# Keep a small, task-owned passive brake on every drawer so hand contact can
+# pull the drawer through its full travel without letting limit impulses turn
+# into a repeatable in/out oscillation.
+_BC017_NEWTON_DRAWER_DAMPING_NS_M = 2.0
+_BC017_NEWTON_DRAWER_FRICTION_N = 0.20
+_BC017_NEWTON_DRAWER_ARMATURE_KG = 0.01
+_BC017_NEWTON_DRAWER_LIMIT_SOLREF = (0.02, 1.0)
+_BC017_NEWTON_DRAWER_DYNAMICS_POLICY = "bc017-newton-passive-drawer-v1"
+_BC017_NEWTON_DRAWER_COLLIDER_POLICY = "bc017-newton-drawer-convex-hull-v1"
+
+
+def _author_bc017_newton_drawer_dynamics(stage: Any) -> int:
+    """Author Newton passive dynamics on the six BC017 prismatic joints."""
+
+    if stage is None:
+        raise RuntimeError("BC017 Newton drawer dynamics require a USD stage")
+    from pxr import Sdf, UsdPhysics
+
+    authored = 0
+    for role in _DRAWER_ROLES:
+        joint_name = BC017_DRAWER_JOINT_NAMES[role]
+        path = f"{BC017_ASSET_ROOT_PATH}/{joint_name}"
+        prim = stage.GetPrimAtPath(path)
+        if prim is None or not prim.IsValid():
+            raise RuntimeError(f"BC017 Newton drawer joint is missing: {path}")
+        if not prim.IsA(UsdPhysics.PrismaticJoint):
+            raise RuntimeError(
+                f"BC017 Newton drawer joint is not prismatic: {path}"
+            )
+        for name, value_type, value in (
+            (
+                "newton:damping",
+                Sdf.ValueTypeNames.Float,
+                _BC017_NEWTON_DRAWER_DAMPING_NS_M,
+            ),
+            (
+                "newton:friction",
+                Sdf.ValueTypeNames.Float,
+                _BC017_NEWTON_DRAWER_FRICTION_N,
+            ),
+            (
+                "newton:armature",
+                Sdf.ValueTypeNames.Float,
+                _BC017_NEWTON_DRAWER_ARMATURE_KG,
+            ),
+            (
+                "mjc:solreflimit",
+                Sdf.ValueTypeNames.DoubleArray,
+                list(_BC017_NEWTON_DRAWER_LIMIT_SOLREF),
+            ),
+        ):
+            prim.CreateAttribute(name, value_type).Set(value)
+        prim.SetCustomDataByKey(
+            "handson:newtonDrawerDynamicsPolicy",
+            _BC017_NEWTON_DRAWER_DYNAMICS_POLICY,
+        )
+        authored += 1
+    return authored
+
+
+def _author_bc017_newton_drawer_convex_colliders(stage: Any) -> int:
+    """Convert BC017 drawer-body SDF meshes to deterministic convex hulls for Newton.
+
+    PhysX consumes ``physics:approximation = "sdf"`` on the six drawer bodies,
+    while Newton 1.4 leaves ``"sdf"`` as a raw triangle ``MESH`` and routes it
+    through ``GlobalContactReducer`` (which is non-deterministic under Warp 1.15
+    ``GPU_TO_GPU`` two-pass compilation).  Each drawer body is an axis-aligned
+    48-vertex rectangular box whose exterior faces match its convex hull to
+    floating-point precision, and its three U-handle parts are already separate
+    ``convexHull`` colliders.  Rewriting only the Newton USD stage keeps the
+    checked-in PhysX asset and tests untouched while eliminating all ``MESH``
+    colliders from the Newton scene.
+    """
+
+    if stage is None:
+        raise RuntimeError("BC017 Newton drawer colliders require a USD stage")
+    from pxr import Usd
+
+    root = stage.GetPrimAtPath(BC017_ASSET_ROOT_PATH)
+    if root is None or not root.IsValid():
+        raise RuntimeError(f"BC017 asset root is missing: {BC017_ASSET_ROOT_PATH}")
+    authored = 0
+    for prim in Usd.PrimRange(root):
+        attr = prim.GetAttribute("physics:approximation")
+        if not attr or not attr.IsValid():
+            continue
+        if str(attr.Get() or "").strip().lower() != "sdf":
+            continue
+        attr.Set("convexHull")
+        prim.SetCustomDataByKey(
+            "handson:newtonDrawerColliderPolicy",
+            _BC017_NEWTON_DRAWER_COLLIDER_POLICY,
+        )
+        authored += 1
+    return authored
 
 # The 1.55x desk exceeds the square camera_pose_v6 horizontal envelope.  Keep
 # the calibrated physical pose and lens, but give BC017 a 2:1 main stream so
@@ -228,6 +326,8 @@ class HandsOnB320BC017IsaacLabEnv(HandsOnB320BimanualIsaacLabEnv):
             self._bc017_physics_step = 0
             self._bc017_expected_substep_index = 0
             self._bc017_reset_write_count = 0
+            self._bc017_newton_drawer_dynamics_authored = 0
+            self._bc017_newton_drawer_colliders_authored = 0
             self._bc017_study_room_paths: tuple[str, ...] = ()
             self._bc017_highlight_visibility: dict[str, bool] = {}
             kwargs.setdefault(
@@ -479,9 +579,38 @@ class HandsOnB320BC017IsaacLabEnv(HandsOnB320BimanualIsaacLabEnv):
         return
 
     def _configure_task_specific_pre_physx(self) -> bool:
-        """Keep BC017 free of cross-articulation fingertip constraints."""
+        """Keep PhysX unchanged; on Newton tune passive drawer limits and convex colliders."""
 
-        return False
+        if self._physics_backend != "newton":
+            return False
+        self._bc017_newton_drawer_dynamics_authored = (
+            _author_bc017_newton_drawer_dynamics(self._stage)
+        )
+        if self._bc017_newton_drawer_dynamics_authored != len(_DRAWER_ROLES):
+            raise RuntimeError(
+                "BC017 Newton drawer dynamics did not cover all six joints"
+            )
+        self._bc017_newton_drawer_colliders_authored = (
+            _author_bc017_newton_drawer_convex_colliders(self._stage)
+        )
+        if self._bc017_newton_drawer_colliders_authored != len(_DRAWER_ROLES):
+            raise RuntimeError(
+                "BC017 Newton drawer convex-hull override did not cover all six drawer bodies: "
+                f"got {self._bc017_newton_drawer_colliders_authored}"
+            )
+        print(
+            "[HandsOn/IsaacLab] BC017 Newton drawer passive dynamics: "
+            f"joints={self._bc017_newton_drawer_dynamics_authored}, "
+            f"convex_drawer_bodies={self._bc017_newton_drawer_colliders_authored}, "
+            f"damping={_BC017_NEWTON_DRAWER_DAMPING_NS_M}, "
+            f"friction={_BC017_NEWTON_DRAWER_FRICTION_N}, "
+            f"armature={_BC017_NEWTON_DRAWER_ARMATURE_KG}, "
+            f"limit_solref={_BC017_NEWTON_DRAWER_LIMIT_SOLREF}",
+            flush=True,
+        )
+        # The task remains contact-only: no PhysX/Newton position target or
+        # cross-articulation fingertip constraint is authored here.
+        return True
 
     def _init_task_specific_runtime(self) -> None:
         self._bc017_physical_contact_views = {}

@@ -382,8 +382,8 @@
       "class": "BimanualAssemblyIsaacLabEnv",
       "baseline_sha256": "2b33e8de9091873669985280b71c49a0d54e853ec9d0c26e1d690c415300d7c3",
       "methods": {
-        "__init__": "d63363c376e1a07366163d71090ae3db12cb218f13d19bb769cc9ff9e63d0000",
-        "_in_process_scene_rebuild_kwargs": "ac858c935cb7ef02ef119ecf2b01fd043ef5114ec2bbfa6115df6daca77ab5ba",
+        "__init__": "69170c6846f06f9d18f21b2904de36bbc1578d4cf56af3f9bc10c4bb8d4f0347",
+        "_in_process_scene_rebuild_kwargs": "745b706614499ac7fe2b8c4a002b6181320bb74815d14b4e0daca830b994f428",
         "_make_native_scene_cfg": "e0f3a89f09799d9e87a3540a5d3e8538caae28e34a2f7c16242f8283d2e9659b",
         "_native_task_contact_suffixes": "c448cb35ddae84a75c525bdb4ac1f2743ef2e226d14fc0d585e3835f2a6ba4d4",
         "_unsubscribe_scene_input_callbacks": "bec46858e8c43e54a8579de668405791c5cd3ce53f43399b1130d5ab6faecaeb",
@@ -416,7 +416,7 @@
         "_attach_physx_ground_truth": "f994cc26916dff1b04cdc8e065580b8220a11a38b4d44068ee485e39a10bdbb9",
         "_spawn_realistic_kitchen_preview": "853e01e49e5d6ad92ae0634e7c1ff1103bf65a53849460bbaa92e200e024b924",
         "_app_launcher_device": "41cc28af15704ae0d495275d851e19d97d52e54741a7a2b138955098034c9467",
-        "_setup_isaaclab": "ff517cad582c40d3661d0116d59107e9e907669b51ed8b56b2bd65095776118c",
+        "_setup_isaaclab": "8e636244418c88ddaac2db33702b17700172f70720512c68dcbd87113041a982",
         "reapply_reference_robot_appearance": "f65410dee0d21881c3a7af6f67aa27b71c1b768ef71a542ddfec7d3a422cd96f",
         "_setup_timeline_pause_guard": "84bd9a754674ceecc29feb181aa49779cf6ac3e1731450cee8b6922e64747749",
         "_on_timeline_pause": "ca66a155ead25282b5c338cb0e381472a673f0184db388f50525e68fbd7f1f81",
@@ -505,7 +505,9 @@
         "_fallback_camera_frame": "a8e76ef006fa7aae23197a8615ac63bb23d9388ccda5913d5a0c7e74e0484016",
         "_compute_observation": "f82f104c2b1e823c7ed5f99097690029a2fb08e2ef1d43e9642a3119c53c5fb1",
         "get_end_effector_pose_matrix": "a92090a56453d04fbe63a2330d78c63f71fde56305ca31eb314105e72ff354a9",
-        "close": "246ce3015100163989f536eaf0bb5434b0d5a751c2fdadf1d73f2f7fbcf9fd08"
+        "close": "246ce3015100163989f536eaf0bb5434b0d5a751c2fdadf1d73f2f7fbcf9fd08",
+        "_verify_newton_determinism": "f79ac4cb06a6fe0496ef261251e2d29c417c1fc159c319e8259865d51d311406",
+        "_verify_newton_cuda_graph": "008fd3a14fae6652f3c7ecf09ce9ddee50ae9f845c62df6f45cce0b16b07c797"
       },
       "shared_methods": [
         "_compute_failure",
