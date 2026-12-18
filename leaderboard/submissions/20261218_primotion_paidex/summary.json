@@ -20,8 +20,8 @@
     "missing": 1700,
     "successes": 2268,
     "reset_rejected": 204,
-    "retried_trials": 442,
-    "attempts": 4100
+    "retried_trials": 0,
+    "attempts": 4307
   },
   "suites": {
     "core": {
