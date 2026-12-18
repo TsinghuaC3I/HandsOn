@@ -31,6 +31,7 @@ from .bimanual_assembly_env import (
     _quat_wxyz_to_matrix,
     _torch_view,
 )
+from .as019_tool_hull_vertices import _UNSCALED_TOOL_HULL_VERTICES
 from .recording_cameras import WRIST_RECORDING_CAMERA_OUTPUT_SIZE
 
 
@@ -396,6 +397,10 @@ _TOOL_BOX_SUPPORTS = tuple(
     )
     for center, half_extents in _UNSCALED_TOOL_BOX_SUPPORTS
 )
+_TOOL_HULL_VERTICES = (
+    _UNSCALED_TOOL_HULL_VERTICES * _SCREWDRIVER_UNIFORM_SCALE
+)
+_TOOL_HULL_VERTICES.setflags(write=False)
 _TOOL_STABLE_FACET_STEP_RAD = float(np.deg2rad(90.0))
 # Kept as a public diagnostic value; the receiver waypoints below carry their
 # measured radial compensation explicitly.
@@ -1144,6 +1149,34 @@ def _tool_table_gap_m(tool_pose: np.ndarray, zone_pose: np.ndarray) -> float:
     )
 
 
+def _tool_hull_vertical_support_depth(tool_quat_wxyz: np.ndarray) -> float:
+    """Return exact root-to-lowest-surface depth for the 5-collider convex hull."""
+
+    down_projection = _quat_wxyz_to_matrix(
+        np.asarray(tool_quat_wxyz, dtype=np.float64).reshape(4)
+    )[2, :]
+    return -float(np.min(_TOOL_HULL_VERTICES @ down_projection))
+
+
+def _tool_hull_table_gap_m(
+    tool_pose: np.ndarray, zone_pose: np.ndarray
+) -> float:
+    """Return the exact convex-hull gap above the AS019 tabletop."""
+
+    tool = np.asarray(tool_pose, dtype=np.float64).reshape(7)
+    zone = np.asarray(zone_pose, dtype=np.float64).reshape(7)
+    table_top = float(zone[2]) - _MARKER_CENTER_ABOVE_TABLE_M
+    return float(
+        tool[2] - _tool_hull_vertical_support_depth(tool[3:7]) - table_top
+    )
+
+
+def validate_as019_scoring_version(value: object) -> int:
+    if type(value) is not int or value not in (1, 2, 3):
+        raise ValueError(f"Unsupported AS019 scoring version: {value!r}")
+    return value
+
+
 def _stable_tool_quaternion(
     live_tool_pose: np.ndarray,
     roll_rad: float = 0.0,
@@ -1298,8 +1331,12 @@ class AS019ScrewdriverHandoverEnv(BimanualAssemblyIsaacLabEnv):
         hz: int = 30,
         isaac_device: str | None = None,
         physics_backend: str = "physx",
+        as019_scoring_version: int = 3,
         **kwargs: Any,
     ):
+        self._as019_scoring_version = validate_as019_scoring_version(
+            as019_scoring_version
+        )
         if str(physics_backend).strip().lower() != "physx":
             raise ValueError("B320-AS019 is Isaac Sim 5.1 PhysX-only; Newton is forbidden.")
         if str(hand_type).lower() != "wuji1" or str(arm_type).lower() != "rokae":
@@ -2737,8 +2774,14 @@ class AS019ScrewdriverHandoverEnv(BimanualAssemblyIsaacLabEnv):
     def _table_safety_metrics(self) -> dict[str, Any]:
         """Sample the three exact table-safety views without owner aliases."""
 
+        scoring_version = int(getattr(self, "_as019_scoring_version", 3))
+        tool_table_gap = (
+            _tool_hull_table_gap_m
+            if scoring_version >= 3
+            else _tool_table_gap_m
+        )
         analytic_gap = float(
-            _tool_table_gap_m(self._peg_ori_pose, self._socket_ori_pose)
+            tool_table_gap(self._peg_ori_pose, self._socket_ori_pose)
         )
         query_valid = bool(self._as019_table_safety_available)
         query_error = (
@@ -3538,17 +3581,45 @@ class AS019ScrewdriverHandoverEnv(BimanualAssemblyIsaacLabEnv):
         tool_half_extents_in_zone = (
             np.abs(relative_rotation[:2, :]) @ _TOOL_HALF_EXTENTS
         )
-        zone_inside = bool(
-            abs(float(tool_center_delta[0]))
-            <= _MARKER_HALF_EXTENTS[0]
-            - tool_half_extents_in_zone[0]
-            + 0.012
-            and abs(float(tool_center_delta[1]))
-            <= _MARKER_HALF_EXTENTS[1]
-            - tool_half_extents_in_zone[1]
-            + 0.008
-            and float(self._peg_ori_pose[2]) <= 0.965
-        )
+        scoring_version = int(getattr(self, "_as019_scoring_version", 3))
+        landing_height_limit = 0.965
+        if scoring_version >= 2:
+            delta_h = getattr(self, "delta_h", None)
+            if delta_h is not None:
+                landing_height_limit += float(np.asarray(delta_h).reshape(-1)[0])
+        if scoring_version >= 3:
+            # Evaluate containment with the exact 5-collider convex hull in
+            # marker XY (avoiding inflating the thin shaft/blade to handle
+            # width) and check the tool's true geometric center Z against the
+            # landing ceiling (the USD root origin is offset 43.75 mm off the
+            # screwdriver axis, so rolling near -90 deg raises root Z above
+            # 0.965 m even when the tool lies flat on the table).
+            hull_in_zone_xy = delta[:2] + (
+                _TOOL_HULL_VERTICES @ relative_rotation[:2, :].T
+            )
+            tool_center_world_z = float(
+                self._peg_ori_pose[2]
+                + float(tool_rotation[2, :] @ _TOOL_LOCAL_BOUNDS_CENTER)
+            )
+            zone_inside = bool(
+                float(np.max(np.abs(hull_in_zone_xy[:, 0])))
+                <= _MARKER_HALF_EXTENTS[0] + 0.012
+                and float(np.max(np.abs(hull_in_zone_xy[:, 1])))
+                <= _MARKER_HALF_EXTENTS[1] + 0.008
+                and tool_center_world_z <= landing_height_limit
+            )
+        else:
+            zone_inside = bool(
+                abs(float(tool_center_delta[0]))
+                <= _MARKER_HALF_EXTENTS[0]
+                - tool_half_extents_in_zone[0]
+                + 0.012
+                and abs(float(tool_center_delta[1]))
+                <= _MARKER_HALF_EXTENTS[1]
+                - tool_half_extents_in_zone[1]
+                + 0.008
+                and float(self._peg_ori_pose[2]) <= landing_height_limit
+            )
         tip_palm_distance = self._tip_to_left_palm_distance()
         right_tail_physical = bool(
             contact_query_valid
@@ -4822,6 +4893,9 @@ class AS019ScrewdriverHandoverEnv(BimanualAssemblyIsaacLabEnv):
         if schema is None:
             return None
         result = dict(schema)
+        result["as019_scoring_version"] = int(
+            getattr(self, "_as019_scoring_version", 3)
+        )
         raw_fields = result.get("fields")
         if not isinstance(raw_fields, dict):
             raise RuntimeError("AS019 recording schema has no PhysX fields")
@@ -5052,6 +5126,9 @@ class AS019ScrewdriverHandoverEnv(BimanualAssemblyIsaacLabEnv):
             "task_name": TASK_NAME,
             "runtime_family": self.runtime_family,
             "physics_engine": self.physics_engine,
+            "as019_scoring_version": int(
+                getattr(self, "_as019_scoring_version", 3)
+            ),
             "handover_stage": int(self._as019_stage),
             "handover_stage_name": self._as019_stage_name,
             "handover_event_steps": self._as019_event_steps.tolist(),
