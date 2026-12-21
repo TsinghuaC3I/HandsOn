@@ -37,6 +37,8 @@ authors:
   - family-names: Ding
     given-names: Ning
 type: software
+version: "1.1.0"
+date-released: 2026-12-21
 license: MIT
 repository-code: "https://github.com/TsinghuaC3I/HandsOn"
 keywords:

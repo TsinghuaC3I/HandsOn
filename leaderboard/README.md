@@ -27,6 +27,8 @@ Planned trials without a scored outcome count as failures.
 
 ## Protocol `handson-eval-v1`
 
+**Evaluator version.** [HandsOn v1.1](../docs/releases/v1.1.md) changes seven tasks while keeping the public candidates, trial counts and submission format. For a new v1.1 run, use a clean checkout of the `v1.1` tag and a fresh output directory. Record the evaluator commit with your results. To reproduce an earlier entry, use the commit recorded for that entry.
+
 - **Evaluator.** `python -m handson.evaluation`, run from a clean git checkout
   of this repository. It uses PhysX, 30 Hz actions, the packaged 3×P75 time
   budgets, the native task checkers and the three-camera EEF52 interface from
@@ -54,10 +56,9 @@ Planned trials without a scored outcome count as failures.
     candidate is never run again.
   - Every attempt stays in the run directory and must be included in the
     uploaded artifacts.
-- **T10 Lift Carton.** Until both hands hold the carton, the task's native
-  lift guard keeps the wrists from rising. The first-command check accepts a
-  wrist height held by this guard and still requires the other command fields
-  to arrive unchanged.
+- **T10 Lift Carton.** In v1.1 the evaluator disables the pre-grasp wrist
+  lift guard and the bilateral motion and pressure guards by default.
+  Earlier versions could limit upward wrist motion before a bilateral grasp.
 
 ## Rules
 

@@ -35,7 +35,7 @@ artifacts = [
 
 [project]
 name = "handson"
-version = "0.0.1"
+version = "1.1.0"
 description = "HandsOn: A Large-Scale Simulation Benchmark for Generalizable Dexterous Manipulation"
 readme = "README.md"
 requires-python = ">=3.11, <3.13"

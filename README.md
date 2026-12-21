@@ -49,6 +49,7 @@ visual and goal-preserving prompt randomization.
 
 ## 📰 News
 
+- **2026-12-21 — [HandsOn v1.1](docs/releases/v1.1.md).** Seven tasks now use revised interaction or scoring rules. The laptop hinge is passive, and T22 uses the screwdriver's collision geometry for scoring. Existing leaderboard scores and ranks are unchanged. See the [release notes](docs/releases/v1.1.md) for comparisons and reproduction instructions.
 - **2026-12-12 — PhysX/Wuji1 privileged states.** [Download recorded poses, velocities and joint states](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/physx_wuji1_states) for 6,053,555 frames. The [three-view RGB-D tool](scripts/physx_wuji1/README.md) reconstructs selected frames from measured states and checks them against the original videos.
 - **2026-12-12 — GPT-6.3 Astra results.** The zero-shot `move_eef` controller succeeded on 110 of 660 trials (16.7%) with a 100-call budget per trial. See the [results and protocol](docs/gpt63-astra-results.md).
 - **2026-12-12 — Newton visual replay for all 50 Core tasks.** [Wuji Hand 2](docs/newton-wuji2-dataset.md#render-the-three-camera-videos) and [Sharpa Wave W02](scripts/newton_sharpa_w02/README.md#render) now use the same HandsOn task scenes and calibrated cameras. Each wrist camera keeps the opposite wrist visible. See the [per-task checks and occlusion notes](scripts/newton_render/README.md).

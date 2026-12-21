@@ -2,6 +2,8 @@
 
 [Interactive leaderboard](https://llltttwww.github.io/HandsOn-website/leaderboard.html) | [Machine-readable table](results/leaderboard.json)
 
+> **[HandsOn v1.1](releases/v1.1.md)** changes seven tasks. We retain existing scores and ranks under their original evaluation conditions. For comparisons on the affected tasks, check the evaluator commit and run both policies on the same version.
+
 The single leaderboard reports native task success on Core-50, Transfer-16 and all 66 tasks. Overall is the task-macro mean across the full catalog: `(50 x Core + 16 x Transfer) / 66`. Each model has equal planned trials per task within its own evaluation, so this also equals its pooled success rate where all outcomes are available. Higher is better.
 
 <!-- leaderboard-table:begin -->
