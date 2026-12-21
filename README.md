@@ -280,10 +280,16 @@ dataset.set_epoch(0)
 sample = dataset[0]
 print(sample["observation.state"].shape)  # (52,)
 print(sample["action"].shape)             # (16, 52)
+print(sample["action_valid_mask"].shape)  # (16, 52)
 ```
 
-The reader indexes frames and provides episode-end padding masks, active-side
-masks and three camera images. See the dataset card for schema and split details.
+Use `action_valid_mask` to select valid targets before averaging the action
+loss. In some recordings finger commands begin before the wrist pose controller
+activates. The mask keeps those finger commands and excludes inactive wrist
+targets, padding and unused arms. If you already have the data, update only
+[`code/training_reader.py`](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/blob/main/code/training_reader.py).
+See the [dataset card](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets#features-and-action-convention)
+for the mask convention and an example.
 
 ## 🔁 Expert action replay
 
