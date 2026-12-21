@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use HandsOn in your work, please cite the manuscript."
+message: "If you use HandsOn in your work, please cite our ICLR 2027 paper."
 title: "HandsOn: A Large-Scale Simulation Benchmark for Generalizable Dexterous Manipulation"
 authors:
   - family-names: Luo
@@ -52,7 +52,7 @@ abstract: >-
   manipulation, built on NVIDIA Isaac Sim 5.1 with a ROKAE-Wuji bimanual
   platform. It provides 66 tasks with 18,000 curated demonstrations.
 preferred-citation:
-  type: article
+  type: conference-paper
   title: "HandsOn: A Large-Scale Simulation Benchmark for Generalizable Dexterous Manipulation"
   authors:
     - family-names: Luo
@@ -89,7 +89,8 @@ preferred-citation:
       given-names: Haozhan
     - family-names: Ding
       given-names: Ning
-  year: 2026
-  journal: "arXiv"
-  doi: "10.48550/arXiv.2610.26765"
+  year: 2027
+  conference:
+    name: "The Fifteenth International Conference on Learning Representations"
+  collection-title: "The Fifteenth International Conference on Learning Representations"
   url: "https://arxiv.org/abs/2610.26765"

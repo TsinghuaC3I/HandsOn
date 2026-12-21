@@ -13,7 +13,8 @@
          srcset="docs/pics/handson-lockup.png 1x, docs/pics/handson-lockup@2x.png 2x"
          alt="HandsOn" width="520" align="bottom">
   </picture><br>
-  <strong>A Large-Scale Simulation Benchmark for Generalizable Dexterous Manipulation</strong>
+  <strong>A Large-Scale Simulation Benchmark for Generalizable Dexterous Manipulation</strong><br>
+  <strong><a href="https://iclr.cc/Conferences/2027">ICLR 2027</a></strong>
 </p>
 
 <p align="center">
@@ -49,6 +50,7 @@ visual and goal-preserving prompt randomization.
 
 ## 📰 News
 
+- **2026-12-21 — 🎉 [HandsOn](https://arxiv.org/abs/2610.26765) has been accepted at [ICLR 2027](https://iclr.cc/Conferences/2027)!**
 - **2026-12-21 — [HandsOn v1.1](docs/releases/v1.1.md).** Seven tasks now use revised interaction or scoring rules. The laptop hinge is passive, and T22 uses the screwdriver's collision geometry for scoring. Existing leaderboard scores and ranks are unchanged. See the [release notes](docs/releases/v1.1.md) for comparisons and reproduction instructions.
 - **2026-12-12 — PhysX/Wuji1 privileged states.** [Download recorded poses, velocities and joint states](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/physx_wuji1_states) for 6,053,555 frames. The [three-view RGB-D tool](scripts/physx_wuji1/README.md) reconstructs selected frames from measured states and checks them against the original videos.
 - **2026-12-12 — GPT-6.3 Astra results.** The zero-shot `move_eef` controller succeeded on 110 of 660 trials (16.7%) with a 100-call budget per trial. See the [results and protocol](docs/gpt63-astra-results.md).
@@ -415,12 +417,11 @@ are noted in [NOTICE](NOTICE).
 ## 📝 Citation
 
 ```bibtex
-@article{luo2026handson,
+@inproceedings{luo2027handson,
   title = {{HandsOn}: A Large-Scale Simulation Benchmark for Generalizable Dexterous Manipulation},
   author = {Luo, Tianwei and He, Yiming and Wu, Hongjin and Pan, Ting and Ren, Debin and Guo, Haorui and Yang, Junlin and Zuo, Yuxin and Kou, Zhehao and Yang, Kaisen and Lai, Zhuoqun and Ding, Yi and Yu, Jiale and Zhang, Yuchen and Qiu, Zijie and Li, Haozhan and Ding, Ning},
-  year = {2026},
-  journal = {arXiv preprint arXiv:2610.26765},
-  doi = {10.48550/arXiv.2610.26765},
+  booktitle = {The Fifteenth International Conference on Learning Representations},
+  year = {2027},
   eprint = {2610.26765},
   archivePrefix = {arXiv},
   primaryClass = {cs.RO},
