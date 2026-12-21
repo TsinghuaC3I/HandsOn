@@ -29,6 +29,8 @@ Planned trials without a scored outcome count as failures.
 
 **Evaluator version.** [HandsOn v1.1](../docs/releases/v1.1.md) changes seven tasks while keeping the public candidates, trial counts and submission format. For a new v1.1 run, use a clean checkout of the `v1.1` tag and a fresh output directory. Record the evaluator commit with your results. To reproduce an earlier entry, use the commit recorded for that entry.
 
+The leaderboard labels historical scores from before the fixes **v1.0**. For submissions, the *HandsOn version* column uses the evaluator commits in `summary.json`. **Interim** indicates a revision between the two versions. **Mixed** indicates that the run spans multiple versions. The model's own version stays in its name.
+
 - **Evaluator.** `python -m handson.evaluation`, run from a clean git checkout
   of this repository. It uses PhysX, 30 Hz actions, the packaged 3×P75 time
   budgets, the native task checkers and the three-camera EEF52 interface from

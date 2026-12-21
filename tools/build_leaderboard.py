@@ -17,6 +17,7 @@ import collections
 import hashlib
 import json
 import re
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -28,6 +29,11 @@ SUBMISSIONS = ROOT / "leaderboard" / "submissions"
 ANNOTATIONS = ROOT / "leaderboard" / "annotations.json"
 TABLE = ROOT / "docs" / "leaderboard.md"
 BEGIN, END = "<!-- leaderboard-table:begin -->", "<!-- leaderboard-table:end -->"
+
+# The seven evaluator fixes landed in four merges. Intermediate revisions
+# implement only part of v1.1. Both releases use the handson-eval-v1 protocol.
+LAST_V10 = "9788b658f3821d165a97f4199e5980461cc38c86"
+FIRST_V11 = "ef02380bc82a7c259b79cfaa418c1eac43938214"
 
 # Core and Transfer success rates are the one-decimal values in the manuscript. The
 # organization is the first-listed affiliation of each model's own release; model types use
@@ -152,7 +158,8 @@ def team_entries(fable, gpt62, gpt63):
     entries = []
     for name, core, transfer, organization, model_type in PAPER_MODELS:
         entries.append({
-            "model": name, "core_percent": core, "transfer_percent": transfer,
+            "model": name, "evaluator_version": "v1.0",
+            "core_percent": core, "transfer_percent": transfer,
             "overall_percent": round((50 * core + 16 * transfer) / 66, 1),
             "overall_derived_from_rounded_suite_rates": True,
             "protocol": "Paper trained checkpoint: 100 planned Core trials/task; 50 planned Transfer trials/task.",
@@ -172,7 +179,8 @@ def team_entries(fable, gpt62, gpt63):
          "docs/fable52-results.md"),
     ]:
         entries.append({
-            "model": name, "core_percent": 100 * core_n / 500,
+            "model": name, "evaluator_version": "v1.0",
+            "core_percent": 100 * core_n / 500,
             "transfer_percent": 100 * transfer_n / 160,
             "overall_percent": 100 * (core_n + transfer_n) / 660,
             "core_successes": core_n, "transfer_successes": transfer_n,
@@ -183,7 +191,8 @@ def team_entries(fable, gpt62, gpt63):
             "organization": organization, "model_type": ["VLM", "Agent"],
         })
     dp = {
-        "model": "DP (single-task)", "core_percent": 9.7,
+        "model": "DP (single-task)", "evaluator_version": "v1.0",
+        "core_percent": 9.7,
         "transfer_percent": None, "overall_percent": None,
         "overall_derived_from_rounded_suite_rates": False,
         "protocol": "Core-only single-task reference; 38 tasks use an earlier goal sampler. Not ranked across 66 tasks.",
@@ -192,6 +201,26 @@ def team_entries(fable, gpt62, gpt63):
         "organization": "Columbia University", "model_type": ["DP"],
     }
     return entries, dp
+
+
+def submission_version(evaluators):
+    """Use the evaluator commits, independent of model version or submission date."""
+    def ancestor(older, newer):
+        result = subprocess.run(["git", "merge-base", "--is-ancestor", older, newer], cwd=ROOT)
+        if result.returncode not in (0, 1):
+            raise SystemExit("Cannot identify the evaluator version. Fetch the full HandsOn history.")
+        return result.returncode == 0
+
+    versions = set()
+    for evaluator in evaluators:
+        commit = evaluator["git_commit"]
+        if ancestor(commit, LAST_V10):
+            versions.add("v1.0")
+        elif ancestor(FIRST_V11, commit):
+            versions.add("v1.1")
+        else:
+            versions.add("Interim")
+    return next(iter(versions)) if len(versions) == 1 else "Mixed"
 
 
 def submission_entries():
@@ -226,6 +255,7 @@ def submission_entries():
             model_name = model["name"]
         entry = {
             "model": model_name,
+            "evaluator_version": submission_version(summary["evaluators"]),
             "core_percent": suites["core"]["percent"],
             "transfer_percent": suites["transfer"]["percent"] if "transfer" in suites else None,
             "overall_percent": overall["percent"] if overall else None,
@@ -281,8 +311,8 @@ def _percent(value):
 
 def table(board):
     """Markdown table: ranked rows (ties share a rank), then unranked and core-only rows, then notes."""
-    lines = ["| Rank | Model | Core-50 | Transfer-16 | Overall | Evaluated by |",
-             "| ---: | --- | ---: | ---: | ---: | --- |"]
+    lines = ["| Rank | Model | HandsOn version | Core-50 | Transfer-16 | Overall | Evaluated by |",
+             "| ---: | --- | --- | ---: | ---: | ---: | --- |"]
     ranked = [row for row in board["models"] if row["ranked"]]
     for index, row in enumerate(ranked):
         same = [i for i, other in enumerate(ranked)
@@ -309,8 +339,8 @@ def _row(rank, row):
         name += " \\*"
     transfer = "not evaluated" if row["transfer_percent"] is None else _percent(row["transfer_percent"])
     overall = "not ranked" if row["overall_percent"] is None else _percent(row["overall_percent"])
-    return (f"| {rank} | {name} | {_percent(row['core_percent'])} | {transfer} | {overall} | "
-            f"{row['contributor']} |")
+    return (f"| {rank} | {name} | {row['evaluator_version']} | {_percent(row['core_percent'])} | "
+            f"{transfer} | {overall} | {row['contributor']} |")
 
 
 def render_docs(board):
