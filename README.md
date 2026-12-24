@@ -339,7 +339,8 @@ Per-task results and protocols are available for
 To submit your own results, run the `handson-eval-v1` trials with
 `python -m handson.evaluation.suite` and open a pull request; the
 [submission guide](leaderboard/README.md) covers tracks, rules, release
-requirements and review.
+requirements and review. The [agent rules](leaderboard/README.md#agent-rules)
+cover prompts, skills, object priors and memory for Multi-task and Zero-shot agents.
 
 ## 📊 Results
 

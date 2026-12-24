@@ -20,6 +20,10 @@ Listed systems release their code, weights and a technical report (see
 | `single_task` | One checkpoint per Core-50 task | Core-50 × 100 (5,000) | Core-50 only |
 | `zero_shot` | No HandsOn demonstrations or finetuning (e.g. prompted foundation-model agents) | 66 tasks × 10 (660) | Core-50, Transfer-16, Overall |
 
+`Agent` is a model type in `model.type`. For an agent evaluated on all 66
+tasks, choose `multi_task` or `zero_shot` and follow the
+[agent rules](#agent-rules) below.
+
 Core-50 and Transfer-16 are task-macro success rates. Overall is the 66-task
 macro mean, `(50 × Core + 16 × Transfer) / 66`. Trial counts match the
 paper protocol, so `multi_task` entries can be compared with the paper models.
@@ -86,6 +90,7 @@ The leaderboard labels historical scores from before the fixes **v1.0**. For sub
 6. **`zero_shot` track.** This track excludes HandsOn training data.
    - Generic system prompts and harnesses must be identical for all tasks.
      Task-specific prompts, scripts, waypoints or skill code are not allowed.
+     See the [agent rules](#agent-rules) for planning within an episode.
    - Each episode starts from the same frozen system with empty episode memory.
    - Report the model-call budget in `interface.max_model_calls_per_trial`, and
      include the call logs in the artifacts.
@@ -102,6 +107,35 @@ The leaderboard labels historical scores from before the fixes **v1.0**. For sub
 
 The maintainers may mark, move or remove entries that do not follow these
 rules, and will state the reason in the pull request.
+
+### Agent rules
+
+These rules apply to agents in both `multi_task` and `zero_shot`, including
+their prompts, code, tools, skill libraries, memory and retrieval systems.
+**Share general skills across tasks. Let the agent plan the specific solution
+during the episode.**
+
+| Topic | Allowed | Prohibited |
+| --- | --- | --- |
+| Custom prompts | One fixed prompt supplementing the official instruction with information about the robot, tools or general manipulation techniques. | Hints or step-by-step solutions prepared for individual HandsOn tasks, even if every task receives the same collection of hints. |
+| Skills and plans | Reusable skills such as grasping and placing. The agent may choose and combine them using the current instruction, three RGB views and measured state. | Task-specific scripts, skill sequences, waypoints or trajectories prepared in advance, manually or automatically. This includes retrieving a prepared solution by matching the instruction or recognizing an object. |
+| Object sizes and shapes | General knowledge, such as a rough diameter of 250 mm for a typical dinner plate, or an estimate from the current observations. | Object dimensions, geometry or grasp points extracted from HandsOn simulation assets and encoded in prompts, code or lookup tables. |
+
+**Training and evaluation.** A `multi_task` model may learn task knowledge
+and object properties from permitted training data. The `zero_shot` track
+excludes HandsOn training data. Transfer-16 remains evaluation-only in both.
+The [camera calibration rules](#camera-calibration) still apply.
+
+**Memory and feedback.** Start each episode with the same frozen system and
+empty episode memory. The agent may revise its plan after a failed grasp
+within that episode. Do not carry plans, observations or lessons into another
+episode, or use evaluation results to tune prompts, tools, skills or models.
+
+**What to release.** Use the existing `links.code` entry to share the
+evaluated system prompts, prompt templates, inference code, tools, reusable
+skills and configuration. Document manually supplied priors and their
+sources in the linked code or technical report. For `zero_shot`, also report
+the model-call budget and include the call logs as required by rule 6.
 
 ### Camera calibration
 
@@ -207,9 +241,11 @@ for converting measured world poses and returning absolute world-frame EEF52 tar
 
 ## Review
 
-The maintainers review each pull request before merging: the metadata, the
-released links, the raw artifacts and the skipped candidates. Tasks that skip
-unusually many candidates are re-checked by running the same seeds without a
+The maintainers review the metadata, released links, raw artifacts and
+skipped candidates before merging. For agents, reviewers also check the
+released prompts, skills and sources of priors against the
+[agent rules](#agent-rules). Tasks that skip unusually many candidates
+are re-checked by running the same seeds without a
 policy (`python -m handson.evaluation --task <task> --seed <seed> --diagnostic-steps 90`).
 
 We aim to review, merge and publish a complete pull request within 2–3

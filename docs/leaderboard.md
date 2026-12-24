@@ -41,6 +41,12 @@ a pull request that adds `leaderboard/submissions/<id>/`. CI checks every
 planned trial, the skipped candidates, the recomputed scores and the evaluator
 commits.
 
+For Multi-task and Zero-shot agents, use a shared prompt and reusable skills.
+The agent may plan and adapt within each episode. Prewritten solutions for
+individual tasks are prohibited, including collections embedded in a single
+prompt. See the [agent rules](../leaderboard/README.md#agent-rules) for
+object priors, memory and disclosure requirements.
+
 Camera-frame policies may use fixed public calibration or estimate camera
 poses from permitted observations. Even for coordinate conversion alone,
 the policy and its adapters must not obtain the actual per-episode extrinsics

@@ -15,6 +15,8 @@ model:
   type: [VLA]                     # any of VLA, WAM, DP, IL, VLM, LLM, Agent, RL, Other; shown as a tag
   parameters_billion: 3.0         # optional
 
+# For multi_task and zero_shot agents, include prompts, tools, skills and configuration
+# at links.code. Document hand-specified priors and their sources in the code or report.
 links:                            # all four are required and must stay public while the entry is listed
   report: https://arxiv.org/abs/0000.00000           # paper or technical report
   code: https://github.com/example/example-vla       # inference and deployment code (training code if released)
