@@ -78,10 +78,11 @@ The leaderboard labels historical scores from before the fixes **v1.0**. For sub
    prompts using outcomes of evaluation trials. Do not collect or generate
    training data at the published candidate seeds. Do not rerun a completed
    trial, or skip a candidate, to get a better outcome.
-5. **Policy inputs only.** Use the three camera images, the measured 52-D state
-   and the instruction. Do not read simulator ground truth, checker state or
-   files written by the evaluator. Do not modify the evaluator, budgets or
-   success checks.
+5. **Policy inputs only.** The policy and its adapters may use only the three
+   RGB views, measured 52-D state and instruction as observations. Do not read
+   simulator ground truth, checker state or files written by the evaluator.
+   Do not modify the evaluator, budgets or success checks. See
+   [camera calibration](#camera-calibration) for coordinate conversions.
 6. **`zero_shot` track.** This track excludes HandsOn training data.
    - Generic system prompts and harnesses must be identical for all tasks.
      Task-specific prompts, scripts, waypoints or skill code are not allowed.
@@ -101,6 +102,24 @@ The leaderboard labels historical scores from before the fixes **v1.0**. For sub
 
 The maintainers may mark, move or remove entries that do not follow these
 rules, and will state the reason in the pull request.
+
+### Camera calibration
+
+Policies may work in camera coordinates. The following rules apply to all
+tracks, including adapters that only convert poses between coordinate frames.
+
+- **Fixed calibration.** You may use the
+  [public nominal calibration](../handson/handson/evaluation/camera_contract.json)
+  across all tasks and episodes.
+- **Estimated calibration.** You may estimate camera poses from the permitted
+  observations in the current episode.
+- **Simulator calibration.** The evaluator does not provide the actual
+  per-episode extrinsics through the policy interface. Do not read them from
+  the simulator or evaluator files such as `camera_initial_000.json`, or
+  reconstruct them from task IDs, seeds or other evaluation metadata.
+
+See the [main-camera conversion example](../docs/custom_policy_integration.md#camera-frame-policies)
+for converting measured world poses and returning absolute world-frame EEF52 targets.
 
 ## How to submit
 

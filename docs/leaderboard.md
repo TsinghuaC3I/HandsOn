@@ -41,6 +41,12 @@ a pull request that adds `leaderboard/submissions/<id>/`. CI checks every
 planned trial, the skipped candidates, the recomputed scores and the evaluator
 commits.
 
+Camera-frame policies may use fixed public calibration or estimate camera
+poses from permitted observations. Even for coordinate conversion alone,
+the policy and its adapters must not obtain the actual per-episode extrinsics
+from the simulator, evaluator files or metadata. See the
+[camera calibration rules](../leaderboard/README.md#camera-calibration).
+
 The *Evaluated by* column names who produced each score:
 - **HandsOn team**: evaluated by the maintainers.
 - **A submitting team** (for example, GigaAI Team): run by the authors with the

@@ -39,6 +39,45 @@ Both transports also receive `state` and `prompt`. Model-side resizing,
 normalization and checkpoint-specific transforms belong to the policy server.
 The server returns physical EEF52 commands in `actions`.
 
+### Camera-frame policies
+
+For a fixed main-camera reference frame, use `cameras.main.nominal_world_pose_opengl`
+from the [public calibration](../handson/handson/evaluation/camera_contract.json).
+This matrix maps OpenGL camera coordinates to world coordinates. For an
+optical frame with x right, y down and z forward, convert the axes once.
+The example reads the static calibration from the repository root.
+`T_A_B` maps coordinates from B to A. Each palm pose is a 4×4 homogeneous
+transform.
+
+```python
+import json
+from pathlib import Path
+
+import numpy as np
+
+path = Path("handson/handson/evaluation/camera_contract.json")
+main = json.loads(path.read_text())["cameras"]["main"]
+T_world_gl = np.asarray(main["nominal_world_pose_opengl"])
+T_world_optical = T_world_gl @ np.diag([1, -1, -1, 1])
+T_optical_world = np.linalg.inv(T_world_optical)
+
+def encode_palm(T_world_palm):
+    return T_optical_world @ T_world_palm
+
+def decode_target(T_optical_target):
+    return T_world_optical @ T_optical_target
+```
+
+Apply the transform to each palm, leaving finger joint angles unchanged.
+If the model predicts deltas, compose them into absolute optical-frame
+targets before calling `decode_target`.
+Return absolute world positions and rotation vectors in right-first EEF52
+order. The evaluator samples a [mount perturbation](../handson/handson/evaluation/camera_randomization.py)
+once per episode, up to ±2 mm and ±0.3° per axis. The nominal transform stays
+fixed. If you estimate a correction, use only the current episode's permitted
+observations. The [leaderboard rules](../leaderboard/README.md#camera-calibration)
+also apply to preprocessing and action decoding.
+
 ## Python environment interface
 
 All 66 task configs inherit the same public factory. Policy mode accepts one
