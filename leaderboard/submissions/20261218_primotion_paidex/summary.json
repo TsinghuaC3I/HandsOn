@@ -1,0 +1,657 @@
+{
+  "schema": "handson_submission_summary_v2",
+  "protocol": "handson-eval-v1",
+  "track": "multi_task",
+  "manifest_sha256": "1eacc3a3f900ecc7badda6a03052c27933506c2f19956cebc2110d0d1526054f",
+  "results_sha256": "cb92308c33c111606cbbec601b669b39a2cbef9969a630caaaf3fddf165f3f60",
+  "evaluators": [],
+  "execution": {
+    "action_horizon": 16,
+    "history_frames": 1,
+    "history_stride": 30,
+    "render_stride": 16,
+    "transport": "http_physical_eef52"
+  },
+  "consistent_execution": true,
+  "counts": {
+    "planned": 5800,
+    "scored": 4100,
+    "invalid": 0,
+    "missing": 1700,
+    "successes": 2268,
+    "reset_rejected": 204,
+    "retried_trials": 0,
+    "attempts": 4307
+  },
+  "suites": {
+    "core": {
+      "tasks": 50,
+      "planned": 5000,
+      "successes": 2268,
+      "rate": 0.4536,
+      "percent": 45.36,
+      "ci95_percent": [
+        44.28,
+        46.44
+      ]
+    },
+    "transfer": {
+      "tasks": 16,
+      "planned": 800,
+      "successes": 0,
+      "rate": 0.0,
+      "percent": 0.0,
+      "ci95_percent": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "overall": {
+    "tasks": 66,
+    "planned": 5800,
+    "successes": 2268,
+    "rate": 0.343636,
+    "percent": 34.36,
+    "ci95_percent": [
+      33.55,
+      35.18
+    ]
+  },
+  "tasks": [
+    {
+      "task": "t01_align_blocks_in_midair",
+      "suite": "core",
+      "planned": 100,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "t02_connect_charger_and_cable",
+      "suite": "core",
+      "planned": 100,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "t03_cover_box",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 80,
+      "reset_rejected": 0,
+      "rate": 0.8
+    },
+    {
+      "task": "t04_cover_pitcher",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 26,
+      "reset_rejected": 16,
+      "rate": 0.26
+    },
+    {
+      "task": "t05_fill_cup",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 24,
+      "reset_rejected": 0,
+      "rate": 0.24
+    },
+    {
+      "task": "t06_fit_device_cover",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 10,
+      "reset_rejected": 13,
+      "rate": 0.1
+    },
+    {
+      "task": "t07_flip_sponge",
+      "suite": "core",
+      "planned": 100,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "t08_hammer_nail",
+      "suite": "core",
+      "planned": 100,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "t09_insert_peg",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 26,
+      "reset_rejected": 2,
+      "rate": 0.26
+    },
+    {
+      "task": "t10_lift_carton",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 40,
+      "reset_rejected": 0,
+      "rate": 0.4
+    },
+    {
+      "task": "t11_line_up_blocks",
+      "suite": "core",
+      "planned": 100,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "t12_load_and_start_microwave",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 74,
+      "reset_rejected": 0,
+      "rate": 0.74
+    },
+    {
+      "task": "t13_load_cans",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 39,
+      "reset_rejected": 0,
+      "rate": 0.39
+    },
+    {
+      "task": "t14_move_and_click_mouse",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 67,
+      "reset_rejected": 6,
+      "rate": 0.67
+    },
+    {
+      "task": "t15_open_drawers",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 78,
+      "reset_rejected": 0,
+      "rate": 0.78
+    },
+    {
+      "task": "t16_open_laptop",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 77,
+      "reset_rejected": 0,
+      "rate": 0.77
+    },
+    {
+      "task": "t17_open_latched_door",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 90,
+      "reset_rejected": 0,
+      "rate": 0.9
+    },
+    {
+      "task": "t18_open_micropipette_box",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 80,
+      "reset_rejected": 0,
+      "rate": 0.8
+    },
+    {
+      "task": "t19_orient_cup_upright",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 85,
+      "reset_rejected": 14,
+      "rate": 0.85
+    },
+    {
+      "task": "t20_pass_and_orient_pen",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 19,
+      "reset_rejected": 0,
+      "rate": 0.19
+    },
+    {
+      "task": "t21_pass_block",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 32,
+      "reset_rejected": 0,
+      "rate": 0.32
+    },
+    {
+      "task": "t22_pass_screwdriver",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 71,
+      "reset_rejected": 0,
+      "rate": 0.71
+    },
+    {
+      "task": "t23_photograph_logo",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 71,
+      "reset_rejected": 33,
+      "rate": 0.71
+    },
+    {
+      "task": "t24_place_ball_in_bowl",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 90,
+      "reset_rejected": 13,
+      "rate": 0.9
+    },
+    {
+      "task": "t25_place_cup_on_plate",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 90,
+      "reset_rejected": 14,
+      "rate": 0.9
+    },
+    {
+      "task": "t26_place_fruit_in_bucket",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 94,
+      "reset_rejected": 14,
+      "rate": 0.94
+    },
+    {
+      "task": "t27_place_largest_fitting_ball",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 76,
+      "reset_rejected": 42,
+      "rate": 0.76
+    },
+    {
+      "task": "t28_place_tableware",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 15,
+      "reset_rejected": 2,
+      "rate": 0.15
+    },
+    {
+      "task": "t29_place_wine_glass",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 64,
+      "reset_rejected": 0,
+      "rate": 0.64
+    },
+    {
+      "task": "t30_pour_seasonings",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 73,
+      "reset_rejected": 0,
+      "rate": 0.73
+    },
+    {
+      "task": "t31_prepare_coffee",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 40,
+      "reset_rejected": 0,
+      "rate": 0.4
+    },
+    {
+      "task": "t32_press_soap_pump",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 29,
+      "reset_rejected": 0,
+      "rate": 0.29
+    },
+    {
+      "task": "t33_reposition_marker_grasp",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 60,
+      "reset_rejected": 1,
+      "rate": 0.6
+    },
+    {
+      "task": "t34_roll_ball_through_gate",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 48,
+      "reset_rejected": 0,
+      "rate": 0.48
+    },
+    {
+      "task": "t35_rotate_propeller",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 89,
+      "reset_rejected": 9,
+      "rate": 0.89
+    },
+    {
+      "task": "t36_scoop_marbles",
+      "suite": "core",
+      "planned": 100,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "t37_scrub_bottle",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 25,
+      "reset_rejected": 0,
+      "rate": 0.25
+    },
+    {
+      "task": "t38_set_dual_knobs",
+      "suite": "core",
+      "planned": 100,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "t39_set_timer",
+      "suite": "core",
+      "planned": 100,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "t40_slide_knife_blade",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 24,
+      "reset_rejected": 25,
+      "rate": 0.24
+    },
+    {
+      "task": "t41_sort_nested_cups",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 24,
+      "reset_rejected": 0,
+      "rate": 0.24
+    },
+    {
+      "task": "t42_sort_objects",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 66,
+      "reset_rejected": 0,
+      "rate": 0.66
+    },
+    {
+      "task": "t43_squeeze_scissors",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 47,
+      "reset_rejected": 0,
+      "rate": 0.47
+    },
+    {
+      "task": "t44_stack_blocks",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 21,
+      "reset_rejected": 0,
+      "rate": 0.21
+    },
+    {
+      "task": "t45_stir_pot",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 52,
+      "reset_rejected": 0,
+      "rate": 0.52
+    },
+    {
+      "task": "t46_store_charger",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 78,
+      "reset_rejected": 0,
+      "rate": 0.78
+    },
+    {
+      "task": "t47_trigger_drill_on_block",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 48,
+      "reset_rejected": 0,
+      "rate": 0.48
+    },
+    {
+      "task": "t48_unfold_fan",
+      "suite": "core",
+      "planned": 100,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "t49_unfold_ruler",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 74,
+      "reset_rejected": 0,
+      "rate": 0.74
+    },
+    {
+      "task": "t50_water_plant",
+      "suite": "core",
+      "planned": 100,
+      "scored": 100,
+      "successes": 52,
+      "reset_rejected": 0,
+      "rate": 0.52
+    },
+    {
+      "task": "eval_comb01_cover_pitcher_and_box",
+      "suite": "transfer",
+      "planned": 50,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "eval_comb02_open_laptop_and_click_mouse",
+      "suite": "transfer",
+      "planned": 50,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "eval_comb03_pass_block_and_close_box",
+      "suite": "transfer",
+      "planned": 50,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "eval_comb04_place_fruit_and_photograph_logo",
+      "suite": "transfer",
+      "planned": 50,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "eval_comb05_scrub_bottle_then_fill_cup",
+      "suite": "transfer",
+      "planned": 50,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "eval_comb06_season_and_stir",
+      "suite": "transfer",
+      "planned": 50,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "eval_flex01_compress_sponge_into_mug",
+      "suite": "transfer",
+      "planned": 50,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "eval_flex02_fold_towel_twice",
+      "suite": "transfer",
+      "planned": 50,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "eval_flex03_pack_pillow",
+      "suite": "transfer",
+      "planned": 50,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "eval_gen01_cover_lunchbox",
+      "suite": "transfer",
+      "planned": 50,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "eval_gen02_open_trash_bin",
+      "suite": "transfer",
+      "planned": 50,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "eval_gen03_orient_bottle_upright",
+      "suite": "transfer",
+      "planned": 50,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "eval_gen04_pass_glue_stick",
+      "suite": "transfer",
+      "planned": 50,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "eval_gen05_set_mixer_knobs",
+      "suite": "transfer",
+      "planned": 50,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "eval_gen06_spray_shoe",
+      "suite": "transfer",
+      "planned": 50,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    },
+    {
+      "task": "eval_gen07_stack_boxes",
+      "suite": "transfer",
+      "planned": 50,
+      "scored": 0,
+      "successes": 0,
+      "reset_rejected": 0,
+      "rate": 0.0
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+protocol: handson-eval-v1
+track: multi_task
+
+submission:
+  team: Primotion
+  organization: Primotion
+  contact_email: liangshiyi@primotion.ai
+
+model:
+  name: Paidex
+  version: checkpoint-0065000
+  type: [VLA]
+
+links:
+  report: https://huggingface.co/lsy2021/Paidex-HandsOn-Eval/blob/5a4066fe9016812b1848dc249d60ef1d57c5af4c/technical_report.md
+  code: https://github.com/sy-liang123/PaiDex-HandsOn/tree/dc52627931e4ca1f22e76e787e57033f17c9c728
+  checkpoint: https://huggingface.co/lsy2021/Paidex-HandsOn-Eval/tree/5a4066fe9016812b1848dc249d60ef1d57c5af4c/weights/checkpoint-0065000
+  artifacts: https://huggingface.co/lsy2021/Paidex-HandsOn-Eval/tree/5a4066fe9016812b1848dc249d60ef1d57c5af4c/HandsOn_eval_v1/Paidex_65k
+
+training:
+  handson_data: HandsOn manipulation demonstrations (15,178 training episodes across 54 internal task labels).
+  external_data: Only human egocentric data were used for external pretraining.
+  pretrained_init: >-
+    Qwen3.5-4B based policy, step 28,000. The public reference is at
+    https://huggingface.co/lsy2021/Paidex-HandsOn-Eval/tree/5a4066fe9016812b1848dc249d60ef1d57c5af4c/weights/checkpoint-0028000
+    and has not been verified against the original initialization.
+  transfer16_data: false
+  evaluation_feedback_used: false
+
+interface:
+  transport: http_physical_eef52
+  action_horizon: 16
+  history_frames: 1
+  uses_task_identifier: false
