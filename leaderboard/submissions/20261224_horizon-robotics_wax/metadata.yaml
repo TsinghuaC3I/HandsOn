@@ -1,0 +1,51 @@
+protocol: handson-eval-v1
+track: multi_task
+submission:
+  team: Horizon Robotics
+  organization: Horizon Robotics
+  contact_email: sunzhihao.18@gmail.com
+model:
+  name: WAX
+  version: "245a3483c335e9ee7b3aa466ca566d7ba1915b2c"
+  type: [WAM]
+links:
+  report: https://arxiv.org/abs/2612.06185
+  code: https://github.com/HorizonRobotics/Ego4WAM/tree/f03ef85952cbb09956c7e0c694572c112f44d8ad
+  checkpoint: https://huggingface.co/HorizonRobotics/WAX/tree/245a3483c335e9ee7b3aa466ca566d7ba1915b2c
+  artifacts: https://huggingface.co/HorizonRobotics/WAX/tree/245a3483c335e9ee7b3aa466ca566d7ba1915b2c/HandsOnEval
+training:
+  handson_data: >-
+    HandsOn Core-50 PhysX training demonstrations with Wuji Hand 1.
+    Training included video prediction, shared motion prediction and adaptation to both hands.
+  external_data: >-
+    Video training used EgoSuite Alpha, ABC130K, RoboDojo, DexJoCo and Mind2Act
+    alongside HandsOn. Shared motion training used EgoSuite Alpha, ABC130K,
+    RoboDojo Alpha, Mind2Act and HandsOn. The shared normalization also used
+    RoboCasa statistics.
+  pretrained_init: >-
+    We initialized HandsOn adaptation from the WAX video-action checkpoint
+    (https://huggingface.co/HorizonRobotics/WAX/tree/245a3483c335e9ee7b3aa466ca566d7ba1915b2c/WAX_VideoActionPretrained).
+    We trained this checkpoint in two stages, video pretraining and shared
+    motion training, starting from Wan2.2 TI2V-5B
+    (https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers).
+  transfer16_data: false
+  evaluation_feedback_used: false
+interface:
+  transport: openpi_websocket
+  action_horizon: 30
+  history_frames: 1
+  uses_task_identifier: false
+hardware: 32 RTX 5090 simulation workers and four RTX 5090 policy servers.
+notes: >-
+  HandsOn v1.0, evaluator 1ba76dd1a4a2f6d1da5dadd276bd398caf9864d7.
+  HandsOn weights: https://huggingface.co/HorizonRobotics/WAX/tree/245a3483c335e9ee7b3aa466ca566d7ba1915b2c/HandsOn
+  Evaluation instructions: https://github.com/HorizonRobotics/Ego4WAM/blob/f03ef85952cbb09956c7e0c694572c112f44d8ad/examples/simBenchmarks/HandsOn/eval/wax/README.md
+  Each request supplies one observation. The server retains up to 20 prior
+  three-view observations at 1 Hz per episode. WAX uses 10 denoising steps,
+  predicts 32 commands and returns the first 30 as physical EEF52 targets.
+  For all tasks we used the same fixed camera transform, estimated from
+  1,064 training episodes. The policy did not access per-episode simulator extrinsics.
+  The evaluated checkpoint SHA-256 is 41bb112db33a5b7dff1a5fd3c01b51d3efb0f96094b311ae9e2621621edaa1ca.
+  The public export SHA-256 is f925578fc31cdae9e46dc71f804c41551c49ab1cb57c026b9294f004a8403bb6.
+  The export removes unused projections for other robots and updates the
+  interface checksum. All 2,100 retained BF16 tensors are byte-identical.
