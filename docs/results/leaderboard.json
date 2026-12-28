@@ -1,12 +1,46 @@
 {
   "schema": "handson_unified_leaderboard_v1",
-  "updated_utc": "2026-12-12T15:10:46.480595+00:00",
+  "updated_utc": "2026-12-24T00:00:00+00:00",
   "metric": "Native task success; Core-50 and Transfer-16 are task-macro rates. Overall is the 66-task macro mean, weighted by 50 and 16 tasks.",
   "caveat": "Models differ in observations, action interface, interaction budgets and trial counts. Trained-model overall rates are derived from manuscript suite rates rounded to one decimal place.",
   "fable_snapshot_complete_original_audit": false,
   "fable_audited_original_trials": 656,
   "submission_protocol": "handson-eval-v1; see leaderboard/README.md",
   "models": [
+    {
+      "model": "WAX",
+      "evaluator_version": "v1.0",
+      "core_percent": 49.86,
+      "transfer_percent": 1.37,
+      "overall_percent": 38.11,
+      "core_successes": 2493,
+      "core_trials": 5000,
+      "overall_derived_from_rounded_suite_rates": false,
+      "protocol": "handson-eval-v1 (Multi-task policy); openpi_websocket, horizon 30; 247 reset-rejected candidates skipped",
+      "source": "leaderboard/submissions/20261224_horizon-robotics_wax",
+      "track": "multi_task",
+      "evaluation": "submitting_team",
+      "contributor": "Horizon Robotics",
+      "organization": "Horizon Robotics",
+      "model_type": [
+        "WAM"
+      ],
+      "ranked": true,
+      "submission_id": "20261224_horizon-robotics_wax",
+      "listed_at": "2026-12-24",
+      "ci95_percent": [
+        37.28,
+        38.93
+      ],
+      "links": {
+        "report": "https://arxiv.org/abs/2612.06185",
+        "code": "https://github.com/HorizonRobotics/Ego4WAM/tree/f03ef85952cbb09956c7e0c694572c112f44d8ad",
+        "checkpoint": "https://huggingface.co/HorizonRobotics/WAX/tree/245a3483c335e9ee7b3aa466ca566d7ba1915b2c",
+        "artifacts": "https://huggingface.co/HorizonRobotics/WAX/tree/245a3483c335e9ee7b3aa466ca566d7ba1915b2c/HandsOnEval"
+      },
+      "transfer_successes": 11,
+      "transfer_trials": 800
+    },
     {
       "model": "TouchWAM-preview",
       "evaluator_version": "v1.0",
