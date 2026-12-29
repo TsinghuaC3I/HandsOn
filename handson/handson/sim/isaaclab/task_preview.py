@@ -21,6 +21,7 @@ import isaaclab.sim as sim_utils
 
 from ...tasks.eval_comb01_cover_pitcher_and_box import layout as xy5
 
+from .authored_inertials import AUTHORED_BODY_INERTIALS, apply_authored_inertials
 from .bimanual_assembly_scene import (
     _CACHE_DIR,
     _XML_DIR,
@@ -4045,6 +4046,11 @@ def _validate_d11_task_mjcf_contract(
         )
 
 
+def _needs_authored_inertials(task_name: str) -> bool:
+    # Lab 3 uses a different MJCF converter, including for Newton's T09 scene.
+    return task_name in AUTHORED_BODY_INERTIALS and not is_lab3()
+
+
 def prepare_task_mjcf(
     task_name: str,
     *,
@@ -4171,6 +4177,8 @@ def prepare_task_mjcf(
     )
     if task_name == "d11_presoak_pan":
         _validate_d11_task_mjcf_contract(root, source_path=output_path)
+    if _needs_authored_inertials(task_name):
+        apply_authored_inertials(root, task_name)
     if task_name == "t09_insert_peg":
         _cache_b03_external_assets(root, output_dir)
     return _write_xml_if_changed(root, output_path)
@@ -4357,6 +4365,9 @@ def task_usd_cache_dir(
         )
     hand_suffix = "" if normalized_hand_type == "wuji1" else "_wuji2"
     cache_task_name = f"{task_name}{hand_suffix}"
+    # Invalidate USD files with inferred masses only for the affected scenes.
+    if _needs_authored_inertials(task_name):
+        cache_task_name += "_authored_inertials_v1"
     if _is_50_water_plant_task(task_name):
         cache_task_name += "_plant_visual_copies_v1"
     if task_mjcf is not None and b"optimized_dlong_visuals" in task_mjcf.read_bytes():
