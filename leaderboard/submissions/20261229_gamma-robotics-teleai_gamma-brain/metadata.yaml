@@ -1,0 +1,38 @@
+protocol: handson-eval-v1
+track: multi_task
+submission:
+  team: Gamma Robotics & TeleAI
+  organization: Gamma Robotics & TeleAI
+  contact_email: chenyou01.fan@gmail.com
+model:
+  name: Gamma-Brain
+  version: "v1.0"
+  type: [WAM]
+links:
+  report: https://huggingface.co/Chenu/Gamma-Brain-HandsOn/blob/main/report/gamma_brain_handson_report.pdf
+  code: https://github.com/ChenyouFan/Gamma-Brain-HandsOn
+  checkpoint: https://huggingface.co/Chenu/Gamma-Brain-HandsOn
+  artifacts: https://huggingface.co/datasets/Chenu/Gamma-Brain-HandsOn-Eval
+training:
+  handson_data: Official Core-50 PhysX demonstrations, all 50 tasks.
+  external_data: "Multi-source robot teleoperation and egocentric human manipulation datasets used for pretraining."
+  pretrained_init: "Pretrained initialization at pretrained_init/model.safetensors under links.checkpoint, based on Wan2.2-TI2V-5B, V-JEPA 2.1, and umT5-XXL."
+  transfer16_data: false
+  evaluation_feedback_used: false
+interface:
+  transport: http_physical_eef52
+  action_horizon: 16
+  history_frames: 1
+  uses_task_identifier: false
+  max_model_calls_per_trial: null
+hardware: >-
+  8 x NVIDIA GeForce RTX 5090, driver 590.48.01, CUDA MPS off.
+  Isaac Sim 5.1.0.0, Isaac Lab 0.54.2 (2.3.2), torch 2.7.0+cu128, zero PhysX patches.
+notes: >-
+  Evaluated on clean HandsOn v1.1 (9a6938928fb84a074363a81f75c4aa4dbcf94e4d).
+  Core candidates t03/050, t08/097, t30/018, and t35/004 completed on attempt_03
+  after resuming with --max-attempts 6 (11 pre-first-frame -9 startup exits with
+  zero policy calls, plus one 7200 s timeout on t30/018); Transfer-16 used --timeout 10800.
+  Both weights are unmodified BF16 files (evaluated file renamed to model.safetensors for
+  release; SHA-256 b5454c15e590bfa9901bff5deea6f0f391600a740963b6de17050aa7c18f0b26 and
+  10a528792529d008d5042da249bd16e72065fcf22a4d76332eca3592cd019f6e).
