@@ -1,12 +1,80 @@
 {
   "schema": "handson_unified_leaderboard_v1",
-  "updated_utc": "2026-12-24T00:00:00+00:00",
+  "updated_utc": "2026-12-29T00:00:00+00:00",
   "metric": "Native task success; Core-50 and Transfer-16 are task-macro rates. Overall is the 66-task macro mean, weighted by 50 and 16 tasks.",
   "caveat": "Models differ in observations, action interface, interaction budgets and trial counts. Trained-model overall rates are derived from manuscript suite rates rounded to one decimal place.",
   "fable_snapshot_complete_original_audit": false,
   "fable_audited_original_trials": 656,
   "submission_protocol": "handson-eval-v1; see leaderboard/README.md",
   "models": [
+    {
+      "model": "Gamma-Brain v1.0",
+      "evaluator_version": "v1.1",
+      "core_percent": 53.34,
+      "transfer_percent": 1.75,
+      "overall_percent": 40.83,
+      "core_successes": 2667,
+      "core_trials": 5000,
+      "overall_derived_from_rounded_suite_rates": false,
+      "protocol": "handson-eval-v1 (Multi-task policy); http_physical_eef52, horizon 16; 266 reset-rejected candidates skipped",
+      "source": "leaderboard/submissions/20261229_gamma-robotics-teleai_gamma-brain",
+      "track": "multi_task",
+      "evaluation": "submitting_team",
+      "contributor": "Gamma Robotics & TeleAI",
+      "organization": "Gamma Robotics & TeleAI",
+      "model_type": [
+        "WAM"
+      ],
+      "ranked": true,
+      "submission_id": "20261229_gamma-robotics-teleai_gamma-brain",
+      "listed_at": "2026-12-29",
+      "ci95_percent": [
+        39.99,
+        41.68
+      ],
+      "links": {
+        "report": "https://huggingface.co/Chenu/Gamma-Brain-HandsOn/blob/main/report/gamma_brain_handson_report.pdf",
+        "code": "https://github.com/ChenyouFan/Gamma-Brain-HandsOn",
+        "checkpoint": "https://huggingface.co/Chenu/Gamma-Brain-HandsOn",
+        "artifacts": "https://huggingface.co/datasets/Chenu/Gamma-Brain-HandsOn-Eval"
+      },
+      "transfer_successes": 14,
+      "transfer_trials": 800
+    },
+    {
+      "model": "CF-WAM 2.0 Preview 2.0.0",
+      "evaluator_version": "v1.0",
+      "core_percent": 51.08,
+      "transfer_percent": 1.5,
+      "overall_percent": 39.06,
+      "core_successes": 2554,
+      "core_trials": 5000,
+      "overall_derived_from_rounded_suite_rates": false,
+      "protocol": "handson-eval-v1 (Multi-task policy); http_physical_eef52, horizon 16; 262 reset-rejected candidates skipped",
+      "source": "leaderboard/submissions/20261226_yinwang-pai-x_cf-wam-2.0-preview",
+      "track": "multi_task",
+      "evaluation": "submitting_team",
+      "contributor": "Yinwang PAI-X team",
+      "organization": "Yinwang Intelligent Technology Co., Ltd.",
+      "model_type": [
+        "WAM"
+      ],
+      "ranked": true,
+      "submission_id": "20261226_yinwang-pai-x_cf-wam-2.0-preview",
+      "listed_at": "2026-12-26",
+      "ci95_percent": [
+        38.19,
+        39.93
+      ],
+      "links": {
+        "report": "https://huggingface.co/Augusteinia/HandsOn_Submit_model/blob/main/report/technical_report_en.pdf",
+        "code": "https://github.com/zhuxiaofan117/Handson_Submit_Code",
+        "checkpoint": "https://huggingface.co/Augusteinia/HandsOn_Submit_model",
+        "artifacts": "https://huggingface.co/datasets/Augusteinia/HandsOn_Submit_Raw_Runs"
+      },
+      "transfer_successes": 12,
+      "transfer_trials": 800
+    },
     {
       "model": "WAX",
       "evaluator_version": "v1.0",
@@ -73,6 +141,40 @@
         "artifacts": "https://modelscope.cn/datasets/KAI03013/handson-150k-eval-artifacts-redacted"
       },
       "transfer_successes": 9,
+      "transfer_trials": 800
+    },
+    {
+      "model": "HWM-0",
+      "evaluator_version": "v1.0",
+      "core_percent": 42.96,
+      "transfer_percent": 0.75,
+      "overall_percent": 32.73,
+      "core_successes": 2148,
+      "core_trials": 5000,
+      "overall_derived_from_rounded_suite_rates": false,
+      "protocol": "handson-eval-v1 (Multi-task policy); openpi_websocket, horizon 30; 252 reset-rejected candidates skipped",
+      "source": "leaderboard/submissions/20261229_horizon-robotics_hwm-0",
+      "track": "multi_task",
+      "evaluation": "submitting_team",
+      "contributor": "Horizon Robotics",
+      "organization": "Horizon Robotics",
+      "model_type": [
+        "WAM"
+      ],
+      "ranked": true,
+      "submission_id": "20261229_horizon-robotics_hwm-0",
+      "listed_at": "2026-12-29",
+      "ci95_percent": [
+        31.91,
+        33.54
+      ],
+      "links": {
+        "report": "https://arxiv.org/abs/2612.24933",
+        "code": "https://github.com/HorizonRobotics/HWM/tree/d0739f1fdc507442478c8bf772707b29ddfbc414/examples/benchmarks/handson",
+        "checkpoint": "https://huggingface.co/HorizonRobotics/HWM-0-HandsOn/tree/5733906b74b2c46a28b12913b7d7f812b8d8289b",
+        "artifacts": "https://huggingface.co/HorizonRobotics/HWM-0-HandsOnEval/tree/04e7708a7d1cfe5db25e1927210062da2417823c"
+      },
+      "transfer_successes": 6,
       "transfer_trials": 800
     },
     {
