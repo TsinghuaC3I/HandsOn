@@ -1,0 +1,56 @@
+protocol: handson-eval-v1
+track: multi_task
+
+submission:
+  team: Yinwang PAI-X team
+  organization: Yinwang Intelligent Technology Co., Ltd.
+  contact_email: zhuxiaofan303@gmail.com
+
+model:
+  name: CF-WAM 2.0 Preview
+  version: 2.0.0
+  type: [WAM]
+  parameters_billion: 12.4
+
+links:
+  report: https://huggingface.co/Augusteinia/HandsOn_Submit_model/blob/main/report/technical_report_en.pdf
+  code: https://github.com/zhuxiaofan117/Handson_Submit_Code
+  checkpoint: https://huggingface.co/Augusteinia/HandsOn_Submit_model
+  artifacts: https://huggingface.co/datasets/Augusteinia/HandsOn_Submit_Raw_Runs
+
+training:
+  handson_data: HandsOn Core-50 PhysX training split, all 50 tasks.
+  external_data: >-
+    Stage-1 pretraining on a 500-hour LeRobot v2.1 mixture: EgoDex (200 h,
+    egocentric human bimanual manipulation with hand poses), AgiBotWorld-Beta
+    (100 h), InternData-A1 (100 h) and RoboCOIN (100 h). Stage-1 also used
+    auxiliary future targets from DA3-Streaming depth videos and frozen DINOv3
+    ViT-L/16 features; these are training-only and not used at inference.
+  pretrained_init: >-
+    CF-WAM 2.0 Preview Stage-1 checkpoint step 72340, initialized from Wan2.2-TI2V-5B
+    (public weights at
+    https://huggingface.co/Augusteinia/HandsOn_Submit_model/tree/main/pretrained_init
+    and https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B)
+  transfer16_data: false
+  evaluation_feedback_used: false
+
+interface:
+  transport: http_physical_eef52
+  action_horizon: 16
+  history_frames: 5
+  uses_task_identifier: false
+
+hardware: >-
+  Simulator: one 8x RTX 4090 node (Core t01-t16, t49-t50), four 8x
+  A100-SXM4-80GB nodes (Core t17-t39, t41-t47) and two single-GPU RTX 5090
+  machines (Core t40, t48 and Transfer-16); one CF-WAM 2.0 Preview HTTP
+  policy server per machine.
+notes: >-
+  Evaluated checkpoint checkpoint_step_140000.safetensors (SHA-256
+  4c1272b525546228a77b6b38acf850dd38fc3078f959c9d08c20ad2281827e40); the
+  server's checkpoint identity (checkpoint_sha256 in every READY.json) is
+  23c70cc56a9de918703518030b0bd8fb24a665216604cfdee34793ce35b93c79. Served by
+  the CF-WAM 2.0 Preview HTTP policy server (benchmarks/handson/http_server.py)
+  with --bundle Wan2.2-TI2V-5B, --action-horizon 16 and the checkpoint's
+  5-frame/stride-4 history. Diffusion noise is drawn per request from the server
+  RNG; task identifiers, seeds and other request metadata are ignored.
