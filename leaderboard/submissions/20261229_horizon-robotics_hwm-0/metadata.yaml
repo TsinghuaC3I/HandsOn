@@ -1,0 +1,45 @@
+protocol: handson-eval-v1
+track: multi_task
+submission:
+  team: Horizon Robotics
+  organization: Horizon Robotics
+  contact_email: sunzhihao.18@gmail.com
+model:
+  name: HWM-0
+  version: "5733906b74b2c46a28b12913b7d7f812b8d8289b"
+  type: [WAM]
+links:
+  report: https://arxiv.org/abs/2612.24933
+  code: https://github.com/HorizonRobotics/HWM/tree/d0739f1fdc507442478c8bf772707b29ddfbc414/examples/benchmarks/handson
+  checkpoint: https://huggingface.co/HorizonRobotics/HWM-0-HandsOn/tree/5733906b74b2c46a28b12913b7d7f812b8d8289b
+  artifacts: https://huggingface.co/HorizonRobotics/HWM-0-HandsOnEval/tree/04e7708a7d1cfe5db25e1927210062da2417823c
+training:
+  handson_data: >-
+    HandsOn PhysX training demonstrations with Wuji Hand 1.
+  external_data: >-
+    HWM-0 was trained on human video and real and simulated robot data.
+    Sources included EgoSuite, EgoDex, ABC130K, AgiBot, AgileX, DROID,
+    RH20T, LIBERO, LIBERO-Plus, RoboTwin, RoboCasa, RoboDojo, DexJoCo,
+    SharpaDex and in-house robot demonstrations. HandsOn post-training
+    used only the HandsOn training split.
+  pretrained_init: >-
+    HWM-0 mid-training checkpoint, followed by HandsOn post-training.
+    Public HWM-0 release at https://huggingface.co/HorizonRobotics/HWM-0/tree/main.
+  transfer16_data: false
+  evaluation_feedback_used: false
+interface:
+  transport: openpi_websocket
+  action_horizon: 30
+  history_frames: 1
+  uses_task_identifier: false
+hardware: 32 RTX 5090 simulation workers and four policy servers.
+notes: >-
+  HandsOn v1.0, evaluator 1ba76dd1a4a2f6d1da5dadd276bd398caf9864d7.
+  Every request supplies one three-view observation. The policy keeps
+  up to eight prior main-camera frames at 1 Hz. A single transform
+  estimated from training demonstrations maps poses between world and
+  camera coordinates. For each episode, request i uses sampler seed
+  41701 + i, starting at i = 0. HWM-0 predicts 48 steps and returns
+  30 physical EEF52 controls per request.
+  The evaluated checkpoint SHA-256 is 566840050bce19b4bf7c6249bb470f8812e2dac75a6a238e0ca50dfee91fc2d0.
+  The public safetensors export retains all 1,790 BF16 tensors.
