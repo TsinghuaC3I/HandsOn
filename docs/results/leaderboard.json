@@ -5,7 +5,7 @@
   "caveat": "Models differ in observations, action interface, interaction budgets and trial counts. Trained-model overall rates are derived from manuscript suite rates rounded to one decimal place.",
   "fable_snapshot_complete_original_audit": false,
   "fable_audited_original_trials": 656,
-  "submission_protocol": "handson-eval-v1; see leaderboard/README.md",
+  "submission_protocol": "handson-eval-v1.2 (see leaderboard/README.md)",
   "models": [
     {
       "model": "Gamma-Brain v1.0",

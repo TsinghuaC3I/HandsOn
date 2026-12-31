@@ -34,6 +34,10 @@ BEGIN, END = "<!-- leaderboard-table:begin -->", "<!-- leaderboard-table:end -->
 # implement only part of v1.1. Both releases use the handson-eval-v1 protocol.
 LAST_V10 = "9788b658f3821d165a97f4199e5980461cc38c86"
 FIRST_V11 = "ef02380bc82a7c259b79cfaa418c1eac43938214"
+# The lid contact fix came before the language migration. Revisions with
+# only the contact fix stay Interim, even though they still use protocol v1.
+LAST_V11 = "ba2e413a8db4d261257a7b32466cf61e30447d77"
+FIRST_V12 = "20af99bf87f4201811d94591945a8f7042c92fd9"
 
 # Core and Transfer success rates are the one-decimal values in the manuscript. The
 # organization is the first-listed affiliation of each model's own release; model types use
@@ -216,7 +220,9 @@ def submission_version(evaluators):
         commit = evaluator["git_commit"]
         if ancestor(commit, LAST_V10):
             versions.add("v1.0")
-        elif ancestor(FIRST_V11, commit):
+        elif ancestor(FIRST_V12, commit):
+            versions.add("v1.2")
+        elif ancestor(FIRST_V11, commit) and ancestor(commit, LAST_V11):
             versions.add("v1.1")
         else:
             versions.add("Interim")
@@ -261,7 +267,7 @@ def submission_entries():
             "overall_percent": overall["percent"] if overall else None,
             "core_successes": suites["core"]["successes"], "core_trials": suites["core"]["planned"],
             "overall_derived_from_rounded_suite_rates": False,
-            "protocol": (f"{lb.PROTOCOL} ({lb.TRACKS[summary['track']]['label']}); "
+            "protocol": (f"{summary['protocol']} ({lb.TRACKS[summary['track']]['label']}); "
                          f"{execution['transport']}, horizon {execution['action_horizon']}; "
                          f"{summary['counts']['reset_rejected']} reset-rejected candidates skipped"),
             "source": f"leaderboard/submissions/{folder.name}",
@@ -283,6 +289,7 @@ def submission_entries():
 
 
 def compose(fable, gpt62, gpt63):
+    from handson.evaluation import leaderboard as lb
     team, dp = team_entries(fable, gpt62, gpt63)
     submitted = submission_entries()
     ranked = sorted([row for row in team + submitted if row["ranked"]],
@@ -300,7 +307,7 @@ def compose(fable, gpt62, gpt63):
         "caveat": "Models differ in observations, action interface, interaction budgets and trial counts. Trained-model overall rates are derived from manuscript suite rates rounded to one decimal place.",
         "fable_snapshot_complete_original_audit": fable["complete_original_audit"],
         "fable_audited_original_trials": fable["audited_original_trials"],
-        "submission_protocol": "handson-eval-v1; see leaderboard/README.md",
+        "submission_protocol": f"{lb.PROTOCOL} (see leaderboard/README.md)",
         "models": ranked + listed + core_only,
     }
 

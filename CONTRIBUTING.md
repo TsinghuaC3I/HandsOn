@@ -15,7 +15,7 @@ Open a GitHub issue.  Please include:
 
 ## Submitting leaderboard results
 
-Run the `handson-eval-v1` trials with `python -m handson.evaluation.suite`,
+Run the `handson-eval-v1.2` trials with `python -m handson.evaluation.suite`,
 summarize them into `leaderboard/submissions/<YYYYMMDD>_<team>_<model>/`, and
 open a pull request that adds only that directory. The
 [submission guide](leaderboard/README.md) lists the tracks, rules, required

@@ -204,7 +204,9 @@ reset, rendering or task completion.
 The paper's carton protocol records raw force without failing or terminating
 on force magnitude; bilateral support, lift, three-second hold and drop checks
 remain active. The instruction's 12 N clause is waived for scoring.
-The latched-door task retains its source-alignment waiver: the instruction
-specifies left lever >45 degrees/right door, while the native checker uses
-right lever ≥25 degrees/left door. These are disclosed protocol exceptions,
-not low-force or source-alignment certifications.
+In [v1.2](releases/v1.2.md), the latched-door instruction follows the checker.
+Press the near lever with the right hand to at least 25° for five consecutive
+control steps. After unlocking, push with the left hand until the door reaches
+at least 45°. Archived paper trials keep their original sentences. The bundled
+HTTP client and server use the trial index to verify historical T17 inputs.
+For public trials, pass the packaged instruction unchanged.

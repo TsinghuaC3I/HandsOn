@@ -1,7 +1,7 @@
 # Submitting to the HandsOn leaderboard
 
 The [HandsOn leaderboard](../docs/leaderboard.md) accepts results from any team.
-Each submission follows the evaluation protocol **`handson-eval-v1`** and is
+A new run uses **`handson-eval-v1.2`**. The submission is
 sent as a pull request. The table shows who produced each score:
 
 | Evaluated by | Meaning |
@@ -29,11 +29,15 @@ macro mean, `(50 × Core + 16 × Transfer) / 66`. Trial counts match the
 paper protocol, so `multi_task` entries can be compared with the paper models.
 Planned trials without a scored outcome count as failures.
 
-## Protocol `handson-eval-v1`
+## Protocol `handson-eval-v1.2`
 
-**Evaluator version.** [HandsOn v1.1](../docs/releases/v1.1.md) changes seven tasks while keeping the public candidates, trial counts and submission format. For a new v1.1 run, use a clean checkout of the `v1.1` tag and a fresh output directory. Record the evaluator commit with your results. To reproduce an earlier entry, use the commit recorded for that entry.
+HandsOn major versions follow dataset generations. The v1 series uses the PhysX/Wuji1 data. The v2 designation is reserved for the Newton/Wuji2 benchmark.
 
-The leaderboard labels historical scores from before the fixes **v1.0**. For submissions, the *HandsOn version* column uses the evaluator commits in `summary.json`. **Interim** indicates a revision between the two versions. **Mixed** indicates that the run spans multiple versions. The model's own version stays in its name.
+**Evaluator version.** [HandsOn v1.2](../docs/releases/v1.2.md) corrects the T17 instructions and records both hands' lid contacts in Comb03. Start from a clean `v1.2` checkout and a fresh output directory. Use the matching policy server and rebuild FastWAM or Motus text caches for T17. Keep the packaged prompts unchanged.
+
+The suite still checks [v1.1](../docs/releases/v1.1.md) and earlier `handson-eval-v1` submissions against their original files. To reproduce a score, use the evaluator commit in its summary. Use the original checkout to resume an old run. Keep shards, retries and summaries within one protocol.
+
+The leaderboard labels historical scores from before the fixes **v1.0**. For submissions, the *HandsOn version* column uses the evaluator commits in `summary.json`. **Interim** indicates a revision with only some of a release’s fixes. **Mixed** indicates that the run spans multiple versions. The model's own version stays in its name.
 
 - **Evaluator.** `python -m handson.evaluation`, run from a clean git checkout
   of this repository. It uses PhysX, 30 Hz actions, the packaged 3×P75 time
@@ -41,8 +45,9 @@ The leaderboard labels historical scores from before the fixes **v1.0**. For sub
   [the policy contract](../docs/custom_policy_integration.md).
   - The suite records every evaluator commit used in a run and the hashes of
     the files that define seeds, settings, language, budgets and cameras.
-    Those files are fixed for `handson-eval-v1`.
+    Those files are fixed separately for each protocol.
 - **Candidate seeds.** Every task has one public, ordered list of candidates.
+  The seed namespace stays fixed at `handson-eval-v1` across both protocols.
   Candidate `i` has the seed `sha256(["handson-eval-v1", "public", task, i])`.
   - The seed selects the task setting, reset layout, camera jitter, goal and instruction.
   - `python -m handson.evaluation.suite manifest --track <track>` prints the list.

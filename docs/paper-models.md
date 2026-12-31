@@ -157,7 +157,9 @@ using an SSH tunnel and copy the metadata file. See
 ## FastWAM and Motus language caches
 
 Caches are part of the model inputs and are not bundled as model weights.
-Use the original cache, or prepare one with the original frozen UMT5 encoder:
+For T17 on [v1.2](releases/v1.2.md), rebuild the cache with the original frozen UMT5 encoder. The cache builder encodes the revised sentences and that model's archived T17 prompts as separate entries. Reusing the old vectors under new text keys would change what the model receives. Use `--task t17_open_latched_door` for a T17-only cache, or omit `--task` to cover all tasks.
+
+Use a different output file for each model. The example below prepares one task.
 
 ```bash
 PYTHONPATH="$PWD/handson" python -m handson.policies.encode_text \

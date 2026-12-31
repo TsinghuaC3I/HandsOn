@@ -28,7 +28,7 @@ Numbered as in the manuscript.  Each has demonstrations and an execution test.
 | 14 | `t14_move_and_click_mouse` | Move the mouse onto the mouse pad and click the left mouse button. |
 | 15 | `t15_open_drawers` | Use each assigned hand to pull the highlighted drawer on its side beyond 60 percent travel; |
 | 16 | `t16_open_laptop` | Use the right hand to lift the initially closed display from its front edge and open it to the round target… |
-| 17 | `t17_open_latched_door` | Brace and push the door panel with the left hand. |
+| 17 | `t17_open_latched_door` | Press the near lever with the right hand to at least 25° for five control steps. After unlocking, push with the left hand. Keep the lever down until the door passes 12°, then stabilize the door at 45° or more. |
 | 18 | `t18_open_micropipette_box` | The micropipette box is fixed after reset at a randomized tabletop pose and yaw. |
 | 19 | `t19_orient_cup_upright` | Pick up the cup and place it upright on the table with its bottom facing down. |
 | 20 | `t20_pass_and_orient_pen` | Touch the pen anywhere with the right hand only, then with both hands at the same time, then with the left… |

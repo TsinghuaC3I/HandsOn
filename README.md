@@ -50,6 +50,8 @@ visual and goal-preserving prompt randomization.
 
 ## 📰 News
 
+- **2026-12-31 — [HandsOn v1.2](docs/releases/v1.2.md).** T17 now asks the right hand to press the lever and the left hand to open the door. Comb03 now records lid contacts for both hands. The new `handson-eval-v1.2` protocol keeps the public seeds and trial budgets. Historical scores and ranks are unchanged.
+
 - **2026-12-21 — [HandsOn v1.1](docs/releases/v1.1.md).** Seven tasks now use revised interaction or scoring rules. The laptop hinge is passive, and T22 uses the screwdriver's collision geometry for scoring. Existing leaderboard scores and ranks are unchanged. See the [release notes](docs/releases/v1.1.md) for comparisons and reproduction instructions.
 - **2026-12-16 — 🎉 [HandsOn](https://arxiv.org/abs/2610.26765) has been accepted at [ICLR 2027](https://iclr.cc/Conferences/2027)!**
 - **2026-12-12 — PhysX/Wuji1 privileged states.** [Download recorded poses, velocities and joint states](https://huggingface.co/datasets/Cyan666/HandsOn-Datasets/tree/main/physx_wuji1_states) for 6,053,555 frames. The [three-view RGB-D tool](scripts/physx_wuji1/README.md) reconstructs selected frames from measured states and checks them against the original videos.
@@ -336,7 +338,7 @@ Per-task results and protocols are available for
 [GPT-6.3 Astra](docs/gpt63-astra-results.md) and
 [Fable 5.2](docs/fable52-results.md).
 
-To submit your own results, run the `handson-eval-v1` trials with
+To submit your own results, run the `handson-eval-v1.2` trials with
 `python -m handson.evaluation.suite` and open a pull request; the
 [submission guide](leaderboard/README.md) covers tracks, rules, release
 requirements and review. The [agent rules](leaderboard/README.md#agent-rules)

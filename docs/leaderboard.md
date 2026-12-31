@@ -2,7 +2,7 @@
 
 [Interactive leaderboard](https://llltttwww.github.io/HandsOn-website/leaderboard.html) | [Machine-readable table](results/leaderboard.json)
 
-> **HandsOn version** identifies the evaluator used for each score. **v1.0** groups historical results from before the seven task changes in [v1.1](releases/v1.1.md). All original scores and ranks are preserved. For a controlled comparison, use the same evaluator commit for both policies.
+> **HandsOn version** identifies the evaluator used for each score. **v1.0** groups historical results from before the seven task changes in [v1.1](releases/v1.1.md). [v1.2](releases/v1.2.md) corrects the T17 instructions and adds Comb03 lid contact sensing. All original scores and ranks are preserved. For a controlled comparison, use the same evaluator commit for both policies.
 
 The single leaderboard reports native task success on Core-50, Transfer-16 and all 66 tasks. Overall is the task-macro mean across the full catalog: `(50 x Core + 16 x Transfer) / 66`. Each model has equal planned trials per task within its own evaluation, so this also equals its pooled success rate where all outcomes are available. Higher is better.
 
@@ -40,7 +40,7 @@ See the [paper](https://arxiv.org/abs/2610.26765) and the trial results for [GPT
 ## Submit results
 
 The leaderboard accepts submissions from other teams. Run the
-`handson-eval-v1` protocol with `python -m handson.evaluation.suite`, then open
+`handson-eval-v1.2` protocol with `python -m handson.evaluation.suite`, then open
 a pull request that adds `leaderboard/submissions/<id>/`. CI checks every
 planned trial, the skipped candidates, the recomputed scores and the evaluator
 commits.

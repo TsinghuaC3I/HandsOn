@@ -1,5 +1,7 @@
 # Paper evaluator restoration and validation
 
+The validation record below describes its original evaluator revision. [v1.2](releases/v1.2.md) changes T17 public prompts and Comb03 lid contact sensing. For the exact inputs of a recorded Core trial use `--paper-trial` with the matching model. Use the original evaluator commit to reproduce its scoring behavior.
+
 The public evaluator restores the task implementations, launch settings and
 assets used by the archived Aliyun RTX 5090 paper deployment. The compact
 [per-task validation record](trajectory-alignment.json) covers Core-50 and
