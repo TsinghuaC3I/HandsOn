@@ -211,6 +211,9 @@ for converting measured world poses and returning absolute world-frame EEF52 tar
      deletes `scene-cache/` after each completed episode, which leaves about
      20–25 MB per episode at the default render stride (roughly 130 GB for
      `multi_task`).
+   - In the PR or a linked run note, include the archive revision, launch
+     commands and wrappers, rendering settings, worker lifecycle and checkpoint
+     identity described in the [runtime review](RUNTIME_REVIEW.md).
 6. **Describe the system.** Copy [`templates/metadata.yaml`](templates/metadata.yaml)
    into the submission directory and fill it in. Keep its keys: fields that
    are not in the template are rejected. `parameters_billion`, `hardware`,
@@ -245,6 +248,11 @@ for converting measured world poses and returning absolute world-frame EEF52 tar
    the weights; the maintainers' review below covers those.
 
 ## Review
+
+Before merging a submission, complete the [runtime review](RUNTIME_REVIEW.md)
+against the PR head and pinned raw runs. The CI artifact lists the scored
+attempts to inspect. Resolve missing or contradictory evidence before ranking.
+Repeat the review when the submission or raw runs change.
 
 The maintainers review the metadata, released links, raw artifacts and
 skipped candidates before merging. For agents, reviewers also check the

@@ -6,6 +6,7 @@ on:
       - 'handson/handson/evaluation/leaderboard.py'
       - 'handson/handson/evaluation/suite.py'
       - 'tools/check_leaderboard_submissions.py'
+      - 'tools/review_leaderboard_runtime.py'
       - 'tools/build_leaderboard.py'
       - '.github/workflows/leaderboard.yml'
   push:
@@ -37,9 +38,25 @@ jobs:
           args=(--git-ref origin/main)
           if [ -n "$BASE_REF" ]; then
             git fetch origin "$BASE_REF"
-            args+=(--changed-from "origin/$BASE_REF")
+            args+=(--changed-from "origin/$BASE_REF" --review-plan "$RUNNER_TEMP/runtime-review.json")
           fi
           python tools/check_leaderboard_submissions.py "${args[@]}"
+          if [ -f "$RUNNER_TEMP/runtime-review.json" ]; then
+            cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          ### Raw runtime review pending
+
+          CI checked the submitted files only. Before merging, follow
+          [the runtime checklist](https://github.com/TsinghuaC3I/HandsOn/blob/main/leaderboard/RUNTIME_REVIEW.md)
+          with the sample plan attached to this run. Record the PR head, artifact revision,
+          renderer settings and worker evidence in the PR.
+          EOF
+          fi
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: runtime-review-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/runtime-review.json
+          if-no-files-found: ignore
       # Submission PRs only add their directory; maintainers rebuild the
       # published table after merging (tools/build_leaderboard.py), so CI
       # checks that the table composes rather than that it is current.
