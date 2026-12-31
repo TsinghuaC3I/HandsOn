@@ -563,7 +563,7 @@
       "values": {
         "mode": "fixed_instruction_or_observed_visual_target"
       },
-      "canonical": "Depress the near lever past 45 degrees with the left hand for five frames. Push the unlatched door to 45 degrees with the right hand, avoiding the table, frame, and far handle."
+      "canonical": "Depress the near lever to at least 25 degrees with the right hand for five frames. Push the unlatched door to 45 degrees with the left hand, avoiding the table, frame, and far handle."
     }
   ],
   "t35_rotate_propeller": [

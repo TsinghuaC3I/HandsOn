@@ -9,7 +9,7 @@ from functools import lru_cache
 from .registry import ASSETS
 SAMPLING_REVISION='handson-language'
 LANGUAGE_SEED=20260924
-BANK_SHA256="5d6d52c55c037c7eaa396e5a490b5d65bf8cda778f6d801ad8b62c46b8b83a2d"
+BANK_SHA256="d6b57cb154ea720b0da590bb1c57e3ab23b766910b98a1c84d3c50f03efb85f2"
 @lru_cache(maxsize=1)
 def bank():
     data=(ASSETS / 'language_bank.json').read_bytes()

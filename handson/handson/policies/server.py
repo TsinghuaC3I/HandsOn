@@ -37,6 +37,7 @@ def predict_request(policy, profile, model, packet, bound_task=None):
         prompt = str(data["prompt"].item())
         task = str(data["task"].item()) if "task" in data else bound_task
         paper_variant = (str(data["paper_variant"].item()) or None) if "paper_variant" in data else None
+        trial_index = data["paper_trial_index"].item() if "paper_trial_index" in data else None
         state = validate_observation(data["state"], images, prompt, profile.history_frames)
         seed, request = int(data["seed"].item()), int(data["request"].item())
     require(seed >= 0 and request >= 0, "Negative seed/request")
@@ -44,8 +45,15 @@ def predict_request(policy, profile, model, packet, bound_task=None):
         require(task == bound_task, "Task differs from the server's selected checkpoint")
     require(task in TASKS, "Unknown or missing public task identifier")
     require(profile.supports(task), f"{model} has no implicit Transfer-16 routing")
-    require(prompt in allowed_prompts(task, paper_variant),
-            "Instruction is outside the paper's evaluated language bank")
+    if trial_index is None:
+        require(prompt in allowed_prompts(task, paper_variant),
+                "Instruction is outside the evaluated language bank")
+    else:
+        from ..evaluation.paper_trials import load
+        require(task == "t17_open_latched_door", "Unexpected archived prompt override")
+        trial = load(model, task, trial_index)
+        require(prompt == trial["prompt"] and paper_variant == trial["paper_variant"]
+                and seed == trial["seed"] + request, "Archived T17 request differs from the recorded trial")
     noise = noise_seed(model, seed, request, task)
     started = time.monotonic()
     actions = validate_actions(policy.predict(state, images, prompt, noise), profile.model_horizon)

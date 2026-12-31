@@ -32,6 +32,7 @@ from .p002_contract import (
     HANDLE_DAMPING,
     HANDLE_MAX_FORCE,
     HANDLE_PRESS_DEG,
+    HANDLE_PRESS_DWELL_STEPS,
     HANDLE_RELEASE_DEG,
     HANDLE_STIFFNESS,
     LOCKED_DOOR_DAMPING,
@@ -135,7 +136,8 @@ _P002_HARD_FAILURE_PENETRATION_KEYS = (
 )
 _P002_SUCCESS_CONDITION_DISPLAY_LABELS = {
     "p002_right_handle": "Right hand contacts and depresses the front lever",
-    "p002_unlatched": "Lever reaches 45 deg for 5 steps; latch released",
+    "p002_unlatched": (f"Lever held at or above {HANDLE_PRESS_DEG:g} deg for "
+                       f"{HANDLE_PRESS_DWELL_STEPS} steps to release latch"),
     "p002_left_door": "Left hand contacts the panel after unlatching",
     "p002_target": "Door angle is at least 45 deg",
     "p002_stable": "Door angular speed is at most 0.5 rad/s",

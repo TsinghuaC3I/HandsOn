@@ -2972,7 +2972,7 @@
   "assets/dp/t17_open_latched_door.json": {
     "source_component": "dp/tasks/p0_02_hold_lever_open_latched_door.json",
     "original_sha256": "5be5cae422ca95e724ad912ed2dba723934f0506cfbc89140b4ffa8089d8173f",
-    "release_sha256": "d17536e4fa31dc2eb49e0b958d12e98ae51badc56200e85b671f1d5d6c59573f"
+    "release_sha256": "7e6e518a10279a616703918ed377a5b6684d70aaf3805dee3f05c1d35ce523d2"
   },
   "assets/dp/t13_load_cans.json": {
     "source_component": "dp/tasks/bench320_bc012_dual_can_synchronized_bin_load.json",
@@ -4757,7 +4757,7 @@
   "adapters/dp.py": {
     "source_component": "dp/inference.py",
     "original_sha256": "53d9b5171aa5d42b3833f8c809ac76338b7a1bd541f86d0085bcca490d712cee",
-    "release_sha256": "a7985305b00717bc0724e0d3023ff61f86139fc107d83924c7b8be123526d2d4"
+    "release_sha256": "426564cf5d8fc82ed49ad91b10c8035aa35d4f68e1c40dc4e02f444c1fd2c104"
   },
   "adapters/openwam.py": {
     "source_component": "openwam/openwam_eval.py",

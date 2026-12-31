@@ -161,3 +161,69 @@ class PaperPolicyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_archive_request_cannot_override_a_public_t17_prompt():
+    from handson.evaluation.paper_trials import load
+    from handson.tasks.language import allowed_prompts
+
+    task = "t17_open_latched_door"
+    model = "dp"
+    policy = RecordingPolicy(model)
+    trial = load(model, task, 0)
+    assert trial["prompt"] not in allowed_prompts(task)
+    request = dict(prompt=np.array(trial["prompt"]), seed=np.array(trial["seed"]))
+
+    def predict(**changes):
+        return predict_request(policy, PROFILES[model], model, packet(model, task, **{**request, **changes}))
+
+    import pytest
+    with pytest.raises(ValueError):
+        predict()
+    with pytest.raises(ValueError):
+        predict(paper_trial_index=np.array(0), seed=np.array(trial["seed"] + 1))
+    with pytest.raises(ValueError):
+        predict(paper_trial_index=np.array(0), prompt=np.array(next(iter(allowed_prompts(task)))))
+    assert not policy.calls
+    predict(paper_trial_index=np.array(0))
+    public = language_bank()["tasks"][task]["goals"][0]["canonical"]
+    predict(prompt=np.array(public))
+    assert [call[2] for call in policy.calls] == [trial["prompt"], public]
+
+
+def test_text_caches_encode_public_and_historical_t17_separately():
+    from handson.policies.encode_text import cache_prompts
+    from handson.evaluation.paper_trials import archived_t17_prompts
+    from handson.tasks.language import allowed_prompts
+
+    task = "t17_open_latched_door"
+    for model in ("fastwam", "motus"):
+        old = archived_t17_prompts(model)
+        public = allowed_prompts(task)
+        assert old and old.isdisjoint(public)
+        assert cache_prompts(model, [task]) == sorted(public | old)
+        assert cache_prompts(model, [TASK]) == sorted(allowed_prompts(TASK))
+
+
+def test_archived_t17_transport_sends_the_bound_index():
+    from handson.evaluation.paper_trials import load
+    from handson.evaluation.policy import HTTPTransport
+
+    task, model = "t17_open_latched_door", "openwam"
+    trial = load(model, task, 23)
+    policy = RecordingPolicy(model)
+    server = HTTPServer(("127.0.0.1", 0), handler_for(policy, model, {}))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        transport = HTTPTransport(dict(endpoint=f"http://127.0.0.1:{server.server_port}", task=task,
+                                       prompt=trial["prompt"], paper_trial_index=trial["index"]))
+        image = np.zeros((20, 30, 3), dtype=np.uint8)
+        images = dict.fromkeys(("main", "wrist_left", "wrist_right"), image)
+        actions = transport.predict(np.zeros(52, np.float32), images, 1, trial["seed"] + 1)
+        assert np.asarray(actions).shape == (PROFILES[model].action_horizon, 52)
+        assert policy.calls[0][2] == trial["prompt"]
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()

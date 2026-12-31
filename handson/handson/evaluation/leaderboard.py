@@ -1,4 +1,4 @@
-"""HandsOn leaderboard protocol ``handson-eval-v1``.
+"""HandsOn leaderboard protocol ``handson-eval-v1.2`` and v1 submission validation.
 
 Public candidate seeds, reset-rejection skipping, scoring and submission checks.
 This module uses only the standard library, PyYAML and the lightweight task
@@ -20,7 +20,12 @@ import re
 import subprocess
 from pathlib import Path
 
-PROTOCOL = "handson-eval-v1"
+# Major versions identify dataset generations. The v1.2 instructions still
+# use the original PhysX/Wuji1 data and the same public candidates.
+PROTOCOL = "handson-eval-v1.2"
+# The seed namespace is shared by both protocols. A new language bank must not
+# reshuffle the candidates used to compare checkpoints.
+SEED_NAMESPACE = "handson-eval-v1"
 SEED_MASK = 0x7FFFFFFF
 # PUBLIC_UNIVERSE_SHA256 covers the first 100 candidates of every task.
 UNIVERSE_CANDIDATES = 100
@@ -47,7 +52,7 @@ MODEL_TYPES = ("VLA", "WAM", "DP", "IL", "VLM", "LLM", "Agent", "RL", "Other")
 PUBLIC_UNIVERSE_SHA256 = "b374ad0c2d0bfae1d93f8ecf8034c948f3c5a97fa4edda3aa15c96a91f9e464d"
 # Files whose contents define seeds, settings, language, budgets and cameras.
 # Changing any of them requires a new protocol version.
-PROTOCOL_FILE_SHA256 = {
+_V1_FILES = {
     "evaluation/budgets.json": "42673e672a186b071c265ba42b2a63cb33d89579ec03e668e0090c193ee85076",
     "evaluation/settings.json": "beaf08faf21ccba553d8524c65e97399ab17ec6baa8436a5d1df969e07b2cc88",
     "evaluation/camera_contract.json": "a12ce4790c60c60513518c307f467e4abba1cccd209a2934001a2864ecc722ed",
@@ -57,6 +62,12 @@ PROTOCOL_FILE_SHA256 = {
     "tasks/assets/native_contracts.json": "a9089a74840580c0bbbc6b5048affaaead08a2ec557d4b39975582f0ce27e965",
     "tasks/assets/task_checkpoint_names.json": "3cbea3052dfa78917528932f002a813e4cf05c51a6e582b4fa7ac341f98204e6",
 }
+PROTOCOL_FILE_SHA256 = {
+    **_V1_FILES,
+    "tasks/assets/goals.json": "705d19f02a504a55f35b8ca061f027973613849a28704d8235b2cfd66f9661eb",
+    "tasks/assets/language_bank.json": "d6b57cb154ea720b0da590bb1c57e3ab23b766910b98a1c84d3c50f03efb85f2",
+}
+PROTOCOL_FILES = {"handson-eval-v1": _V1_FILES, PROTOCOL: PROTOCOL_FILE_SHA256}
 PACKAGE = Path(__file__).resolve().parents[1]
 SUBMISSION_ID = re.compile(r"^[0-9]{8}_[a-z0-9][a-z0-9-]*_[a-z0-9][a-z0-9.-]*$")
 ROW_FIELDS = ("task", "suite", "trial", "candidate", "seed", "status", "success", "reason", "attempts",
@@ -92,7 +103,7 @@ def _seed(digest):
 
 def public_seed(task, candidate):
     """Seed of the task's candidate ``candidate`` (0, 1, 2, ...); unchanged since the first v1 release."""
-    payload = _canonical([PROTOCOL, "public", task, int(candidate)]).encode()
+    payload = _canonical([SEED_NAMESPACE, "public", task, int(candidate)]).encode()
     return _seed(hashlib.sha256(payload).digest())
 
 
@@ -108,13 +119,15 @@ def verify_public_universe():
         raise ValueError(f"Public {PROTOCOL} candidates changed ({actual}); task names or seeding differ")
 
 
-def manifest(track):
+def manifest(track, *, protocol=PROTOCOL):
     """Per-task plan of a track: planned trials and the candidate budget."""
+    if protocol not in PROTOCOL_FILES:
+        raise ValueError(f"Unknown protocol {protocol!r}")
     if track not in TRACKS:
         raise ValueError(f"Unknown track {track!r}; choose one of {sorted(TRACKS)}")
     verify_public_universe()
     plan = TRACKS[track]["trials"]
-    return [dict(protocol=PROTOCOL, track=track, task=task, suite=suite, trials=plan[suite],
+    return [dict(protocol=protocol, track=track, task=task, suite=suite, trials=plan[suite],
                  max_candidates=CANDIDATE_FACTOR * plan[suite])
             for task, suite in catalog() if suite in plan]
 
@@ -161,6 +174,21 @@ def _git_checkout(root):
     return commit, bool(status.strip())
 
 
+def _commit_protocol(root, commit):
+    """Match the actual frozen files at a Git revision, independently of submission metadata."""
+    files = {}
+    for name in PROTOCOL_FILE_SHA256:
+        blob = subprocess.run(["git", "-C", str(root), "cat-file", "blob",
+                               f"{commit}:handson/handson/{name}"], capture_output=True)
+        if blob.returncode:
+            raise ValueError(f"Missing protocol file {name} at {commit}")
+        files[name] = hashlib.sha256(blob.stdout).hexdigest()
+    for protocol, frozen in PROTOCOL_FILES.items():
+        if files == frozen:
+            return protocol
+    raise ValueError(f"No supported protocol matches the files at {commit}")
+
+
 def source_manifest(root, commit="HEAD"):
     """Blob ids of every tracked file under handson/ at ``commit`` (requires git)."""
     full = _run_git(root, "rev-parse", f"{commit}^{{commit}}").strip()
@@ -173,7 +201,8 @@ def source_manifest(root, commit="HEAD"):
         if kind != "blob":
             raise ValueError(f"{path}: submodules are not supported in an exported evaluator")
         files[path] = sha
-    return dict(schema="handson_source_manifest_v1", protocol=PROTOCOL, git_commit=full, scope=SOURCE_SCOPE + "/",
+    return dict(schema="handson_source_manifest_v1", protocol=_commit_protocol(root, full),
+                git_commit=full, scope=SOURCE_SCOPE + "/",
                 files_sha256=sha256_text(_canonical(files)), files=files)
 
 
@@ -182,7 +211,8 @@ def verify_source_manifest(root):
     root = Path(root)
     data = json.loads((root / SOURCE_MANIFEST).read_text())
     files = data.get("files")
-    if (data.get("schema") != "handson_source_manifest_v1" or not isinstance(files, dict)
+    if (data.get("schema") != "handson_source_manifest_v1" or data.get("protocol") != PROTOCOL
+            or not isinstance(files, dict)
             or data.get("files_sha256") != sha256_text(_canonical(files))
             or not re.fullmatch(r"[0-9a-f]{40}", str(data.get("git_commit")))):
         raise ValueError(f"{root / SOURCE_MANIFEST} is not a valid source manifest")
@@ -347,6 +377,20 @@ def _blank(plan, trial, candidate):
                 evaluator_commit=None, result_sha256=None)
 
 
+def _matches_instruction(episode, task, seed, job, receipt):
+    """Check the public draw against the prompt actually recorded by the policy runner."""
+    from ..tasks.language import sample
+    if "paper_trial" in job or "paper_trial_index" in job.get("policy_probe", {}):
+        return False
+    try:
+        expected = sample(task, receipt["goal"], seed)
+    except (AssertionError, KeyError, ValueError):
+        return False
+    return (all(receipt.get(key) == value for key, value in expected.items())
+            and job.get("policy_probe", {}).get("prompt") == expected["prompt"]
+            and _load(episode / "policy_000" / "PROTOCOL.json").get("prompt") == expected["prompt"])
+
+
 def collect_row(run, plan, trial, candidate, defaults=None):
     """One planned trial: the first completed attempt of its candidate is the scored one."""
     row = _blank(plan, trial, candidate)
@@ -372,6 +416,9 @@ def collect_row(run, plan, trial, candidate, defaults=None):
         (isinstance(result.get("success"), bool), "no native success outcome"),
         (result.get("paper_variant") is None, "historical paper variant selected"),
     ]
+    if plan["protocol"] == PROTOCOL:
+        checks.append((_matches_instruction(episode, task, seed, job, prompt),
+                       "recorded instruction differs from the public language draw"))
     failed = [message for ok, message in checks if not ok]
     row.update(scored_attempt=done.name, stop_reason=result.get("stop_reason"), steps=result.get("steps"),
                goal_id=prompt.get("goal_id"), prompt_variant=prompt.get("prompt_variant"),
@@ -456,14 +503,14 @@ def score(rows, track):
     return dict(suites=suites, overall=overall, tasks=task_rows)
 
 
-def build_summary(rows, track, evaluators, manifest_digest=None):
+def build_summary(rows, track, evaluators, manifest_digest=None, *, protocol=PROTOCOL):
     trials = [row for row in rows if row["status"] != SKIPPED]
     statuses = {status: sum(row["status"] == status for row in trials) for status in TRIAL_STATUSES}
     executions = {_canonical(row["execution"]) for row in trials if row["execution"] is not None}
     execution = json.loads(executions.pop()) if len(executions) == 1 else None
     summary = dict(
-        schema="handson_submission_summary_v2", protocol=PROTOCOL, track=track,
-        manifest_sha256=manifest_digest or manifest_sha256(manifest(track)),
+        schema="handson_submission_summary_v2", protocol=protocol, track=track,
+        manifest_sha256=manifest_digest or manifest_sha256(manifest(track, protocol=protocol)),
         results_sha256=sha256_text(results_text(rows)), evaluators=evaluators,
         execution=execution, consistent_execution=len(executions) == 0 and execution is not None,
         counts=dict(planned=len(trials), **statuses,
@@ -715,8 +762,11 @@ def validate_submission(path, *, git_repo=None, git_ref=None):
         return dict(errors=errors + ["metadata.yaml must be a mapping"], warnings=warnings)
     track = metadata.get("track")
     errors.extend(_metadata_errors(metadata, track))
-    if metadata.get("protocol") != PROTOCOL:
-        errors.append(f"metadata.protocol must be {PROTOCOL}")
+    protocol = metadata.get("protocol")
+    if not isinstance(protocol, str) or protocol not in PROTOCOL_FILES:
+        return dict(errors=errors + [f"metadata.protocol must be one of {sorted(PROTOCOL_FILES)}"], warnings=warnings)
+    if not isinstance(summary, dict):
+        return dict(errors=errors + ["summary.json must contain an object"], warnings=warnings)
     if track not in TRACKS:
         return dict(errors=errors + [f"metadata.track must be one of {sorted(TRACKS)}"], warnings=warnings)
     if _get(metadata, ("training", "transfer16_data")) is not False:
@@ -735,7 +785,7 @@ def validate_submission(path, *, git_repo=None, git_ref=None):
         if not _is_url(_get(metadata, ("links", key))):
             errors.append(f"links.{key} must be a public http(s) URL to {purpose}")
     # Planned trials, skipped candidates and per-row fields.
-    plans = {row["task"]: row for row in manifest(track)}
+    plans = {row["task"]: row for row in manifest(track, protocol=protocol)}
     position = {task: index for index, task in enumerate(plans)}
     by_task, shape = {}, []
     for index, row in enumerate(rows):
@@ -796,7 +846,7 @@ def validate_submission(path, *, git_repo=None, git_ref=None):
     if text != results_text(rows):
         errors.append("results.jsonl is not in canonical form; regenerate it with the suite summarize command")
     # Evaluator identities and recomputed summary.
-    if summary.get("protocol") != PROTOCOL or summary.get("track") != track:
+    if summary.get("protocol") != protocol or summary.get("track") != track:
         errors.append("summary.json protocol or track does not match metadata.yaml")
     evaluators = summary.get("evaluators")
     if not isinstance(evaluators, list) or not evaluators or not all(isinstance(e, dict) for e in evaluators):
@@ -804,8 +854,8 @@ def validate_submission(path, *, git_repo=None, git_ref=None):
         evaluators = []
     commits = set()
     for evaluator in evaluators:
-        if evaluator.get("protocol_files") != PROTOCOL_FILE_SHA256:
-            errors.append(f"evaluator protocol files differ from {PROTOCOL}")
+        if evaluator.get("protocol") != protocol or evaluator.get("protocol_files") != PROTOCOL_FILES[protocol]:
+            errors.append(f"evaluator protocol or protocol files differ from {protocol}")
         commit = evaluator.get("git_commit")
         if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
             errors.append("an evaluator git_commit is missing; run the suite from a git checkout of HandsOn")
@@ -816,12 +866,18 @@ def validate_submission(path, *, git_repo=None, git_ref=None):
                 errors.append(f"evaluator commit {commit} is not in the HandsOn repository")
             elif git_ref and not _git(git_repo, "merge-base", "--is-ancestor", commit, git_ref):
                 errors.append(f"evaluator commit {commit} is not on {git_ref}")
+            else:
+                try:
+                    if _commit_protocol(git_repo, commit) != protocol:
+                        errors.append(f"evaluator commit {commit} does not match {protocol}")
+                except ValueError as exc:
+                    errors.append(str(exc))
         if evaluator.get("git_dirty") is not False:
             errors.append(f"the evaluator checkout at {commit[:12]} had local changes under handson/")
     unlisted = {row["evaluator_commit"] for row in rows if isinstance(row["evaluator_commit"], str)} - commits
     if unlisted:
         errors.append(f"rows use evaluator commits not listed in summary.json: {sorted(unlisted)[:3]}")
-    recomputed = build_summary(rows, track, evaluators) if rows else None
+    recomputed = build_summary(rows, track, evaluators, protocol=protocol) if rows else None
     if recomputed is not None and recomputed != summary:
         changed = sorted(key for key in set(recomputed) | set(summary) if recomputed.get(key) != summary.get(key))
         errors.append(f"summary.json does not match results.jsonl (fields: {', '.join(changed)})")

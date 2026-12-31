@@ -1,4 +1,4 @@
-"""Run, summarize and check the HandsOn leaderboard protocol (handson-eval-v1).
+"""Run, summarize and check the HandsOn leaderboard protocol (handson-eval-v1.2).
 
     python -m handson.evaluation.suite run --track multi_task --output runs/my-model \\
         --gpus 0,1,2,3 -- --host 127.0.0.1 --port 8000 --policy-metadata expected.json
@@ -65,16 +65,25 @@ def _select(plans, args):
             if i % count == index and (tasks is None or plan["task"] in tasks)]
 
 
-def run_record(folder):
+def run_record(folder, *, for_resume=False):
     """SUITE.json of a run directory, with the evaluator list of older (single-evaluator) runs."""
     path = Path(folder) / "SUITE.json"
     if not path.is_file():
         raise SystemExit(f"{folder} is not a suite run directory")
     record = json.loads(path.read_text())
     evaluators = record.get("evaluators") or [record.get("evaluator")]
-    if record.get("protocol") != lb.PROTOCOL or record.get("set", "public") != "public" or not all(
-            isinstance(e, dict) and e.get("protocol_files") == lb.PROTOCOL_FILE_SHA256 for e in evaluators):
-        raise SystemExit(f"{folder} is not a public {lb.PROTOCOL} run with the released protocol files")
+    protocol = record.get("protocol")
+    if (not isinstance(protocol, str) or protocol not in lb.PROTOCOL_FILES
+            or record.get("set", "public") != "public" or not all(
+                isinstance(e, dict) and e.get("protocol") == protocol
+                and e.get("protocol_files") == lb.PROTOCOL_FILES[protocol] for e in evaluators)):
+        raise SystemExit(f"{folder} does not match a released public protocol")
+    if for_resume and protocol != lb.PROTOCOL:
+        raise SystemExit(f"Cannot resume {protocol} with {lb.PROTOCOL}. Start a new run directory.")
+    if record.get("schema") == RUN_SCHEMA:
+        plans = lb.manifest(record["track"], protocol=protocol)
+        if record.get("manifest_sha256") != lb.manifest_sha256(plans):
+            raise SystemExit(f"{folder} has a different plan for {protocol}")
     return dict(record, evaluators=evaluators)
 
 
@@ -100,7 +109,7 @@ def _prepare_run(output, plans, args, passthrough):
                   manifest_sha256=lb.manifest_sha256(plans), evaluator_args=passthrough)
     path = output / "SUITE.json"
     if path.exists():
-        previous = run_record(output)
+        previous = run_record(output, for_resume=True)
         if previous.get("track") != args.track or previous.get("evaluator_args") != passthrough:
             raise SystemExit(f"{output} holds a run with a different track or evaluator arguments; "
                              "use a new output directory")
@@ -268,7 +277,7 @@ def cmd_run(args, passthrough):
     selected = _select(plans, args)
     previous = [Path(folder) for folder in args.previous or []]
     for folder in previous:
-        if run_record(folder)["track"] != args.track:
+        if run_record(folder, for_resume=True)["track"] != args.track:
             raise SystemExit(f"{folder} is a run of another track")
     identity, _ = _prepare_run(output, plans, args, passthrough)
     runner = Runner(output, previous, passthrough, args, identity["git_commit"])
@@ -313,18 +322,22 @@ def _summarize(dirs):
     if len(tracks) != 1:
         raise SystemExit("Run directories belong to different tracks")
     track = tracks.pop()
+    protocols = {record["protocol"] for record in records}
+    if len(protocols) != 1:
+        raise SystemExit("Run directories belong to different protocols")
+    protocol = protocols.pop()
     evaluators = []
     for record in records:
         for evaluator in record["evaluators"]:
             if evaluator["git_commit"] not in [e["git_commit"] for e in evaluators]:
                 evaluators.append(evaluator)
-    plans = lb.manifest(track)
+    plans = lb.manifest(track, protocol=protocol)
     defaults = _defaults(dirs)
     try:
         results = [row for plan in plans for row in lb.collect_task(list(dirs), plan, defaults)]
     except ValueError as exc:
         raise SystemExit(str(exc))
-    summary = lb.build_summary(results, track, evaluators, lb.manifest_sha256(plans))
+    summary = lb.build_summary(results, track, evaluators, lb.manifest_sha256(plans), protocol=protocol)
     return results, summary
 
 

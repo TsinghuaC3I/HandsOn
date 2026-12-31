@@ -9,6 +9,15 @@ from .common import ROOT, read, require, sha256, vendor
 TEMPLATE = "A video recorded from a robot's point of view executing the following instruction: {}"
 
 
+def cache_prompts(model, selected):
+    from ..tasks.language import allowed_prompts
+    texts = {text for task in selected for text in allowed_prompts(task)}
+    if "t17_open_latched_door" in selected:
+        from ..evaluation.paper_trials import archived_t17_prompts
+        texts.update(archived_t17_prompts(model))
+    return sorted(texts)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", choices=("fastwam", "motus"), required=True)
@@ -33,8 +42,7 @@ def main():
     bank = language_bank()["tasks"]
     selected = args.task or list(bank)
     require(all(task in bank for task in selected), "Unknown task identifier")
-    texts = sorted({text for task in selected for goal in bank[task]["goals"]
-                    for text in [goal["canonical"], *goal["train"]]})
+    texts = cache_prompts(args.model, selected)
     wrapped = [TEMPLATE.format(p) if args.model == "fastwam" else p for p in texts]
     # Count cleaned tokens BEFORE native max-length padding/truncation is applied.
     lengths = [len(tokenizer.tokenizer(tokenizer._clean(t), add_special_tokens=True)["input_ids"])

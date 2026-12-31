@@ -43,6 +43,11 @@ def _group(model, task):
     return rows
 
 
+def archived_t17_prompts(model):
+    """Original sentences used only to replay the archived T17 paper trials."""
+    return frozenset(row['prompt'] for row in _group(model, 't17_open_latched_door'))
+
+
 def load(model, task, index):
     require(type(index) is int and 0 <= index < 100, 'Paper trial index must be 0–99')
     row = deepcopy(_group(model, task)[index])

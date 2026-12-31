@@ -1,4 +1,4 @@
-"""CPU checks for the handson-eval-v1 leaderboard protocol, suite runner and submission validator."""
+"""CPU checks for the versioned leaderboard protocols, suite runner and submission validator."""
 import json
 import shutil
 import subprocess
@@ -11,6 +11,7 @@ import yaml
 
 from handson.evaluation import leaderboard as lb
 from handson.evaluation import suite
+from handson.tasks import language
 
 REPO = Path(__file__).resolve().parents[2]
 IDENTITY = dict(protocol=lb.PROTOCOL, git_commit="0" * 40, git_dirty=False,
@@ -62,8 +63,13 @@ def _episode(attempt, task, candidate, success, *, formal=True, commit=None):
                   paper_variant=None)
     (folder / "RECORDING_ORIGIN.json").write_text("{}")
     (folder / "RESULT.json").write_text(json.dumps(result))
-    (folder / "JOB.json").write_text(json.dumps(dict(policy_probe=EXECUTION, benchmark=dict(render_stride=30))))
-    (folder / "PROMPT.json").write_text(json.dumps(dict(goal_id="g0", prompt_variant="canonical")))
+    goal = language.bank()["tasks"][task]["goals"][0]["values"]
+    receipt = dict(language.sample(task, goal, result["seed"]), goal=goal)
+    probe = dict(EXECUTION, prompt=receipt["prompt"])
+    (folder / "JOB.json").write_text(json.dumps(dict(policy_probe=probe, benchmark=dict(render_stride=30))))
+    (folder / "PROMPT.json").write_text(json.dumps(receipt))
+    (folder / "policy_000").mkdir()
+    (folder / "policy_000" / "PROTOCOL.json").write_text(json.dumps(dict(prompt=receipt["prompt"])))
     _attempt_record(attempt, task, candidate, commit)
 
 
@@ -362,8 +368,12 @@ result = dict(task=task, seed=seed, steps=90, success=True, stop_reason="native_
               complete_evaluation_episode=True, counts_as_formal_trial=True, physics_backend="physx",
               paper_physics_protocol=True, protocol="handson_native_eef52", diagnostic_only=False, paper_variant=None)
 (out / "RESULT.json").write_text(json.dumps(result))
+receipt = json.loads(args["--receipt"])
 (out / "JOB.json").write_text(json.dumps(dict(policy_probe=dict(transport="openpi_websocket", action_horizon=30,
-    history_frames=1, history_stride=30), benchmark=dict(render_stride=30))))
+    history_frames=1, history_stride=30, prompt=receipt["prompt"]), benchmark=dict(render_stride=30))))
+(out / "PROMPT.json").write_text(json.dumps(receipt))
+(out / "policy_000").mkdir()
+(out / "policy_000" / "PROTOCOL.json").write_text(json.dumps(dict(prompt=receipt["prompt"])))
 """
 
 
@@ -373,10 +383,14 @@ def _fake_suite(tmp_path, monkeypatch, identity=IDENTITY, reject=()):
     monkeypatch.setattr(lb, "identify_source", lambda root=None: dict(
         git_commit=identity["git_commit"], git_dirty=False, check="git", mismatched=[]))
     monkeypatch.setattr(lb, "evaluator_identity", lambda source=None: dict(identity))
+    def receipt(task, candidate):
+        values = language.bank()["tasks"][task]["goals"][0]["values"]
+        return json.dumps(dict(language.sample(task, values, lb.public_seed(task, candidate)), goal=values))
+
     seeds = json.dumps(sorted(reject))
     monkeypatch.setattr(suite.Runner, "command", lambda self, plan, candidate, attempt: [
         sys.executable, str(fake), "--task", plan["task"], "--seed", str(lb.public_seed(plan["task"], candidate)),
-        "--output", str(attempt / "episode"), "--reject", seeds])
+        "--output", str(attempt / "episode"), "--reject", seeds, "--receipt", receipt(plan["task"], candidate)])
 
 
 def _attempts(run):
@@ -514,6 +528,10 @@ def test_source_manifest_identifies_an_exported_tree_without_git(tmp_path, monke
 def test_export_source_round_trip(tmp_path, monkeypatch):
     repo = tmp_path / "repo"
     _tree(repo, {"handson/handson/x.py": "X = 1\n", "handson/data.bin": "\u00e9\n", "tools/t.py": "\n"})
+    for name in lb.PROTOCOL_FILE_SHA256:
+        target = repo / "handson/handson" / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(lb.PACKAGE / name, target)
     git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@localhost"]
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
     subprocess.run(git + ["add", "-A"], check=True)
@@ -522,7 +540,7 @@ def test_export_source_round_trip(tmp_path, monkeypatch):
                             check=True).stdout.strip()
     assert lb.identify_source(repo)["check"] == "git"
     report = lb.export_source(tmp_path / "out" / "src.tar.gz", "HEAD", root=repo)
-    assert report["git_commit"] == commit and report["files"] == 2
+    assert report["git_commit"] == commit and report["files"] == 2 + len(lb.PROTOCOL_FILE_SHA256)
     with tarfile.open(tmp_path / "out" / "src.tar.gz") as archive:
         archive.extractall(tmp_path / "unpacked")
     tree = tmp_path / "unpacked" / report["directory"]
@@ -532,3 +550,66 @@ def test_export_source_round_trip(tmp_path, monkeypatch):
                                             mismatched=[])
     (tree / "handson" / "handson" / "x.py").write_text("X = 2\n")
     assert lb.identify_source(tree)["mismatched"] == ["handson/handson/x.py"]
+
+
+def test_submission_template_and_plans_use_the_v1_2_protocol():
+    template = yaml.safe_load((REPO / "leaderboard/templates/metadata.yaml").read_text())
+    assert template["protocol"] == lb.PROTOCOL == "handson-eval-v1.2"
+    assert lb.SEED_NAMESPACE == "handson-eval-v1"
+    assert set(lb.PROTOCOL_FILES) == {lb.SEED_NAMESPACE, lb.PROTOCOL}
+    for track in lb.TRACKS:
+        assert {plan["protocol"] for plan in lb.manifest(track)} == {lb.PROTOCOL}
+
+
+def test_protocol_changes_leave_the_full_public_candidate_stream_intact():
+    legacy = "handson-eval-v1"
+    old = lb.manifest("multi_task", protocol=legacy)
+    assert lb.manifest_sha256(old) == "1eacc3a3f900ecc7badda6a03052c27933506c2f19956cebc2110d0d1526054f"
+    assert [dict(plan, protocol=lb.PROTOCOL) for plan in old] == lb.manifest("multi_task")
+    assert lb.manifest_sha256(old) != lb.manifest_sha256(lb.manifest("multi_task"))
+    assert {k for k, v in lb.PROTOCOL_FILE_SHA256.items() if lb.PROTOCOL_FILES[legacy][k] != v} == {
+        "tasks/assets/language_bank.json", "tasks/assets/goals.json"}
+    for candidate in lb.candidates("multi_task"):
+        key = [legacy, "public", candidate["task"], candidate["candidate"]]
+        assert int(lb.sha256_text(lb._canonical(key))[:8], 16) & lb.SEED_MASK == candidate["seed"]
+
+
+def test_historical_run_is_readable_but_cannot_be_mixed_or_resumed(tmp_path, monkeypatch):
+    legacy = "handson-eval-v1"
+    old, current = tmp_path / "old", tmp_path / "new"
+    old.mkdir()
+    current.mkdir()
+    plans = lb.manifest("zero_shot", protocol=legacy)
+    identity = dict(IDENTITY, protocol=legacy, protocol_files=lb.PROTOCOL_FILES[legacy])
+    record = dict(schema=suite.RUN_SCHEMA, protocol=legacy, track="zero_shot", evaluators=[identity],
+                  manifest_sha256=lb.manifest_sha256(plans), evaluator_args=[])
+    path = old / "SUITE.json"
+    path.write_text(json.dumps(record))
+    _suite_record(current, "zero_shot")
+    _, summary = suite._summarize([old])
+    assert summary["protocol"] == legacy and summary["manifest_sha256"] == record["manifest_sha256"]
+    with pytest.raises(SystemExit, match="different protocols"):
+        suite._summarize([old, current])
+    _fake_suite(tmp_path, monkeypatch)
+    for args in ([str(old)], [str(tmp_path / "empty"), "--previous", str(old)]):
+        with pytest.raises(SystemExit, match="Cannot resume"):
+            suite.main(["run", "--track", "zero_shot", "--output", *args, "--dry-run"])
+    assert path.read_text() == json.dumps(record) and not (tmp_path / "empty").exists()
+    record["evaluators"] = [IDENTITY]
+    path.write_text(json.dumps(record))
+    with pytest.raises(SystemExit, match="released public protocol"):
+        suite.run_record(old)
+
+
+@pytest.mark.parametrize("name,key", [("PROMPT.json", "language_bank_sha256"), ("PROMPT.json", "prompt"),
+                                      ("JOB.json", "paper_trial"), ("policy_000/PROTOCOL.json", "prompt")])
+def test_current_summaries_reject_stale_or_archived_instruction(tmp_path, name, key):
+    task = "t17_open_latched_door"
+    plan = next(p for p in lb.manifest("zero_shot") if p["task"] == task)
+    attempt = lb.trial_dir(tmp_path, task, 0) / "attempt_00"
+    _episode(attempt, task, 0, True, commit=IDENTITY["git_commit"])
+    assert lb.collect_row(tmp_path, plan, 0, 0)["status"] == "scored"
+    path = attempt / "episode" / name
+    path.write_text(json.dumps({**json.loads(path.read_text()), key: "archived"}))
+    row = lb.collect_row(tmp_path, plan, 0, 0)
+    assert row["status"] == "invalid" and "instruction" in row["reason"]

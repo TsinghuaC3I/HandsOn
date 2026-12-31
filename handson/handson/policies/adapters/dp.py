@@ -35,6 +35,11 @@ class Policy:
         for entry in contract["goal_contract"]["entries"]:
             for text in [entry["canonical_prompt"], *entry["train_paraphrases"]]:
                 self.goals[text] = entry["vector"]
+        if options.task == "t17_open_latched_door":
+            from ...evaluation.paper_trials import archived_t17_prompts
+            # Both wordings describe the same single, fixed DP conditioning vector.
+            entry, = contract["goal_contract"]["entries"]
+            self.goals.update(dict.fromkeys(archived_t17_prompts("dp"), entry["vector"]))
         self.receipt = dict(task=options.task, strict_checkpoint_load=True)
 
     def predict(self, state, images, prompt, seed):

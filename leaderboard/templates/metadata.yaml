@@ -1,7 +1,7 @@
-# HandsOn leaderboard submission metadata (protocol handson-eval-v1).
+# HandsOn leaderboard submission metadata (protocol handson-eval-v1.2).
 # Copy to leaderboard/submissions/<YYYYMMDD>_<team>_<model>/metadata.yaml.
 # Rules and field meanings: leaderboard/README.md
-protocol: handson-eval-v1
+protocol: handson-eval-v1.2
 track: multi_task                 # multi_task | single_task | zero_shot
 
 submission:

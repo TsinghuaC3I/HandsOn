@@ -4,7 +4,7 @@ camera_mapping:
   base: ego
   wrist_left: wrist_left
   wrist_right: wrist_right
-prompt: "Brace and push the door panel with the left hand. With the right hand, press the long Helindu near-side lever past 25 degrees for five control frames, keep it pressed until the door passes 12 degrees, then push the door to at least 45 degrees and hold it stable. This task has no front table; avoid the far-side Handle001. Door-panel and door-frame contact is allowed."
+prompt: "Brace and push the door panel with the left hand. With the right hand, press the long Helindu near-side lever to at least 25 degrees for five control frames, keep it pressed until the door passes 12 degrees, then push the door to at least 45 degrees and hold it stable. This task has no front table; avoid the far-side Handle001. Door-panel and door-frame contact is allowed."
 robot_type: dual_arm
 sim_backend: isaacsim
 physics_backend: physx

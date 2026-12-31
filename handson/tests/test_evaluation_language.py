@@ -30,3 +30,26 @@ def test_language_draw_is_repeatable_and_does_not_consume_environment_rng():
     assert any(row['prompt_variant'] == 'canonical' for row in draws)
     assert any(row['prompt_variant'].startswith('train_') for row in draws)
     assert all(not row['heldout_in_production'] for row in draws)
+
+
+def test_t17_roles_and_thresholds_match_the_latch_and_panel():
+    import re
+    from handson.sim.isaaclab import p002_contract as latch
+    from handson.sim.isaaclab.p002_collection_env import _P002_SUCCESS_CONDITION_DISPLAY_LABELS
+
+    task = "t17_open_latched_door"
+    goal, = language.bank()["tasks"][task]["goals"]
+    assert goal["goal_id"] == "40d9f32907c0d9efa9524bb5ef4cb6bb1b81a9fa79abf4fc8249078792906586"
+    public = language.allowed_prompts(task)
+    assert len(public) == 33
+    assert public.isdisjoint(goal["heldout"])
+    assert latch.HANDLE_PRESS_DWELL_STEPS == 5
+    for prompt in public.union(goal["heldout"]):
+        assert re.findall(r"(left|right) hand", prompt) == ["right", "left"]
+        assert "five frames" in prompt.lower()
+        assert f"at least {latch.HANDLE_PRESS_DEG:g} degrees" in prompt
+        assert re.findall(r"(\d+) degrees", prompt) == [
+            f"{latch.HANDLE_PRESS_DEG:g}", f"{latch.TARGET_DOOR_DEG:g}"]
+        assert prompt.index("lever") < prompt.index("25 degrees") < prompt.index("door")
+    assert "25 deg" in _P002_SUCCESS_CONDITION_DISPLAY_LABELS["p002_unlatched"]
+    assert "45 deg" in _P002_SUCCESS_CONDITION_DISPLAY_LABELS["p002_target"]

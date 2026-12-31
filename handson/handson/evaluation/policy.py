@@ -46,7 +46,9 @@ class HTTPTransport:
         wire = c.get("front_wire_key", "front")
         require(wire in ("front", "base"), "Unknown policy image key")
         packet = io.BytesIO()
-        np.savez(packet, state=state, **{wire: images["main"]},
+        archive = ({"paper_trial_index": np.asarray(c["paper_trial_index"])}
+                   if "paper_trial_index" in c else {})
+        np.savez(packet, state=state, **{wire: images["main"]}, **archive,
                  wrist_left=images["wrist_left"], wrist_right=images["wrist_right"],
                  prompt=np.asarray(c["prompt"]), task=np.asarray(c.get("task", "")),
                  paper_variant=np.asarray(c.get("paper_variant") or ""),

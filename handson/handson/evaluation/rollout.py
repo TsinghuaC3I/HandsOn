@@ -90,6 +90,9 @@ def run(env, job, output, number, seed, capture):
     adapter = TASKS[job['task']].evaluation_adapter(job.get('paper_variant'))
     control = EEF52Control(env)
     cfg = job['policy_probe']
+    # Only hash-verified paper trials can send the archived T17 instruction.
+    if job['task'] == 't17_open_latched_door' and 'paper_trial' in job:
+        cfg = dict(cfg, paper_trial_index=job['paper_trial']['index'])
     spec = job['benchmark']
     horizon = int(cfg.get('action_horizon',30))
     schedule = RenderSchedule(spec.get('render_stride',30), horizon, round(1/env._control_dt))
