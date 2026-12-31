@@ -14,6 +14,14 @@
 
 <!-- Command you ran, and what you observed. If Isaac was not involved, say so. -->
 
+<!-- Leaderboard submissions only. Include the following in the PR or link a run note.
+     - Evaluator commit, immutable raw-run link, evaluator and policy launch commands
+       (including wrappers, resume commands and options, with credentials removed).
+     - SPP, renders per view at initial and later captures, and how each seed starts
+       its Kit worker. Disclose any overrides, retries and changes to archived files.
+     - Evaluated checkpoint identifier and how to verify it against the release.
+     See leaderboard/RUNTIME_REVIEW.md. Keep the three-file submission layout. -->
+
 ## Checklist
 
 - [ ] `python -m pytest` passes (or I explain which tests could not run)

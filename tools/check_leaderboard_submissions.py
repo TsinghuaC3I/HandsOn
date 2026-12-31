@@ -36,11 +36,16 @@ def main():
                         help="Branch that evaluator commits must be on (empty: skip)")
     parser.add_argument("--changed-from", metavar="BASE",
                         help="Pull request base, e.g. origin/main: also check which files the change touches")
+    parser.add_argument("--review-plan", type=Path, help="Write a sampling plan for the changed submission")
     args = parser.parse_args()
+    if args.review_plan and not args.changed_from:
+        parser.error("--review-plan requires --changed-from")
     folder = ROOT / lb.SUBMISSIONS_DIR
     failed = False
+    changes = []
     if args.changed_from:
-        for message in lb.pull_request_scope_errors(changed_files(args.changed_from)):
+        changes = changed_files(args.changed_from)
+        for message in lb.pull_request_scope_errors(changes):
             annotate("error", lb.SUBMISSIONS_DIR, message)
             failed = True
     submissions, layout = lb.submission_folders(folder)
@@ -57,6 +62,12 @@ def main():
         failed |= bool(report["errors"])
         if not report["errors"]:
             print(f"OK {rel}")
+            if args.review_plan and any(name.startswith(f"{rel}/") for _, name in changes):
+                from review_leaderboard_runtime import plan
+                review = plan(path)
+                args.review_plan.write_text(json.dumps(review, indent=2) + "\n")
+                annotate("notice", rel, f"Raw runtime review pending for {len(review['samples'])} attempts. "
+                         "See leaderboard/RUNTIME_REVIEW.md.")
     record = ROOT / "leaderboard" / "annotations.json"
     data = json.loads(record.read_text())
     if data.get("schema") != "handson_leaderboard_annotations_v1" or not isinstance(data.get("entries"), dict):
