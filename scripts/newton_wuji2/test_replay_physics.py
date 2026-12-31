@@ -135,6 +135,12 @@ class EpisodeInputTests(unittest.TestCase):
             replay.run(args)
 
     def test_zip_staging_launch_and_report_provenance(self):
+        self._check_staged_replay(warp_sm89=False)
+
+    def test_sm89_configures_warp_in_the_driver_process(self):
+        self._check_staged_replay(warp_sm89=True)
+
+    def _check_staged_replay(self, *, warp_sm89):
         sha = next(sha for sha, tasks in physics_runtime.SUPPORTED_REVISIONS.items() if self.meta["task_name"] in tasks)
         self.manifest["software"]["git"]["commit"] = sha
         self.manifest["software"]["git"]["dirty"] = True
@@ -173,24 +179,32 @@ report.write_text(json.dumps(dict(passed=True, replay_commit=manifest['software'
             snapshot.mkdir(parents=True)
             driver = snapshot / "scripts" / "physics_replay.py"
             driver.parent.mkdir()
-            driver.touch(mode=0o555)
+            if warp_sm89:
+                (driver.parent / "warp.py").write_text("from types import SimpleNamespace\nconfig = SimpleNamespace()\n")
+                child = ("import warp\nassert warp.config.cuda_output == 'ptx'\n"
+                         "assert warp.config.ptx_target_arch == 89\n") + child
+            driver.write_text(child)
+            driver.chmod(0o555)
             write_reset_source(snapshot, "if self._launch_isaac and self._newton_initial_reset_complete:\n"
                                          "    self.hard_reset_scene(seed=seed)")
             args = SimpleNamespace(episode=self.root, report=work / "report.json", bundle=work / "bundle.zip",
                                    cache=work / "cache", allow_dirty_source=True, toolchain=None,
-                                   overlay=None, lab=work / "lab", render_dir=work / "videos", render=False)
+                                   overlay=None, lab=work / "lab", render_dir=work / "videos", render=False,
+                                   warp_sm89=warp_sm89)
 
             def run_child(source, argv, **kwargs):
                 self.assertTrue(source.is_relative_to(args.cache))
                 self.assertFalse((source / "scripts/physics_replay.py").samefile(driver))
-                self.assertEqual(Path(argv[0]), source / "scripts/physics_replay.py")
-                self.assertEqual(Path(argv[0]).stat().st_mode & 0o777, 0o755)
+                staged_driver = Path(argv[1] if warp_sm89 else argv[0])
+                self.assertEqual(staged_driver, source / "scripts/physics_replay.py")
+                self.assertEqual(staged_driver.stat().st_mode & 0o777, 0o755)
                 self.assertEqual(kwargs["lab"], args.lab)
-                return [sys.executable, "-c", child, *argv[1:]], os.environ.copy()
+                return [sys.executable, *argv], os.environ.copy()
 
             with patch("physics_runtime.materialize", return_value=snapshot), patch("physics_toolchain.command", run_child):
                 self.assertEqual(replay.run(args), 0)
             report = json.loads(args.report.read_bytes())
+            self.assertEqual(report.get("requested_warp_ptx_target_arch"), 89 if warp_sm89 else None)
             self.assertEqual(report["recorded_target_label"], "pear")
             self.assertEqual(report["environment_schema_version"], 3)
             self.assertEqual(report["runtime_bundle_sha256"], physics_runtime.PIN.read_text().split()[0])

@@ -435,6 +435,8 @@ def run(args):
             staged_videos = Path(staging.enter_context(tempfile.TemporaryDirectory(
                 dir=render_dir.parent, prefix=".handson-videos-")))
             driver_args.extend(["--render-dir", str(staged_videos)])
+        if args.warp_sm89:
+            driver_args.insert(0, str(Path(__file__).resolve().with_name("warp_sm89.py")))
         argv, env = command(source, driver_args, toolchain=args.toolchain, overlay=args.overlay, lab=args.lab,
                             numpy_version=manifest["software"].get("numpy"))
         # Scene conversion writes USD and mesh aliases. Each process needs its
@@ -481,6 +483,8 @@ def run(args):
     report["recorded_target_label"] = manifest["recording"]["target_label"]
     report["collector_worktree_dirty"] = manifest["software"]["git"]["dirty"]
     report["certification_eligible"] = False
+    if args.warp_sm89:
+        report["requested_warp_ptx_target_arch"] = 89
     if receipt_digest:
         report["source_manifest_sha256"] = receipt_digest
         report["verification_mode"] = "recorded_frozen_source_open_loop"
@@ -512,6 +516,8 @@ def main(argv=None):
                         / "handson/newton-physics", help="cache for verified collector sources")
     parser.add_argument("--toolchain", type=Path, help="Isaac Sim 6.0.1 toolchain directory")
     parser.add_argument("--overlay", type=Path, help="pinned Newton/Warp overlay directory")
+    parser.add_argument("--warp-sm89", action="store_true",
+                        help="Request sm_89 PTX for Warp on newer GPUs when replaying Ada recordings")
     parser.add_argument("--lab", type=Path, help="pinned Isaac Lab source directory")
     parser.add_argument("--report", type=Path, help="JSON result (default: ./physics-replay-reports/)")
     video = parser.add_mutually_exclusive_group()
