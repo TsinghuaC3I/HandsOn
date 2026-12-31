@@ -1,0 +1,28 @@
+protocol: handson-eval-v1
+track: multi_task
+submission:
+  team: Primotion
+  organization: Primotion
+  contact_email: liangshiyi@primotion.ai
+model:
+  name: Paidex
+  version: checkpoint-0070000
+  type:
+  - VLA
+links:
+  report: https://primotion-ai.github.io/Paidex/Paidex.pdf?v=0d6fe8fb4a20
+  code: https://github.com/primotion-ai/Paidex
+  checkpoint: https://huggingface.co/primotion-ai/Paidex/tree/main/weights/handson
+  artifacts: https://huggingface.co/lsy2021/Paidex-HandsOn/tree/main/Paidex
+training:
+  handson_data: All official HandsOn Core-50 training data across all 50 tasks
+  external_data: none
+  pretrained_init: Paidex-4B (https://huggingface.co/primotion-ai/Paidex/tree/main/weights/4b)
+  transfer16_data: false
+  evaluation_feedback_used: false
+interface:
+  transport: http_physical_eef52
+  action_horizon: 16
+  history_frames: 1
+  uses_task_identifier: false
+hardware: 8 x NVIDIA H20
