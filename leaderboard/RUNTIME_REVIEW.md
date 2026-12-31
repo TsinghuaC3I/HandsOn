@@ -15,7 +15,7 @@ Describe changes to archived files and provide a digest mapping if needed.
 Keep these details in the PR or a linked run note. The submission directory
 still contains exactly three files.
 
-For HandsOn v1.0 and v1.1, use the stock settings throughout the run.
+For HandsOn v1.0, v1.1 and v1.2, use the stock settings throughout the run.
 
 | Check | Expected behavior |
 | --- | --- |
