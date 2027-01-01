@@ -11,6 +11,21 @@ from types import SimpleNamespace
 
 
 class EntryTests(unittest.TestCase):
+    @patch("handson.evaluation.native.run_episode", return_value={})
+    def test_state_history_is_opt_in(self, run):
+        def policy(*flags):
+            with patch("sys.argv", ["eval", "--worker", "--task", "t24_place_ball_in_bowl", *flags]):
+                cli.main()
+            return run.call_args.kwargs["policy"]
+
+        default = policy()
+        self.assertNotIn("state_history_frames", default)
+        self.assertNotIn("state_history_stride", default)
+        self.assertEqual(policy("--state-history-frames", "31"),
+                         dict(default, state_history_frames=31, state_history_stride=1))
+        self.assertEqual(policy("--state-history-frames", "6", "--state-history-stride", "7"),
+                         dict(default, state_history_frames=6, state_history_stride=7))
+
     def test_hold_diagnostics_keep_each_model_execution_profile_without_a_server(self):
         from handson.policies.profiles import PROFILES, execution_settings
         from handson.evaluation.schedule import RenderSchedule

@@ -33,7 +33,9 @@ Planned trials without a scored outcome count as failures.
 
 HandsOn major versions follow dataset generations. The v1 series uses the PhysX/Wuji1 data. The v2 designation is reserved for the Newton/Wuji2 benchmark.
 
-**Evaluator version.** [HandsOn v1.2](../docs/releases/v1.2.md) corrects the T17 instructions and records both hands' lid contacts in Comb03. Start from a clean `v1.2` checkout and a fresh output directory. Use the matching policy server and rebuild FastWAM or Motus text caches for T17. Keep the packaged prompts unchanged.
+**Evaluator version.** [HandsOn v1.2](../docs/releases/v1.2.md) corrects the T17 instructions and records both hands' lid contacts in Comb03. Start from a clean checkout and a fresh output directory. Use the matching policy server and rebuild FastWAM or Motus text caches for T17. Keep the packaged prompts unchanged.
+
+Use the `v1.2` tag for the original release. [Measured state history](../docs/custom_policy_integration.md#measured-state-history) was added after that release. To enable it, use a commit on `main` where `python -m handson.evaluation --help` lists both `--state-history-frames` and `--state-history-stride`. The submission protocol remains `handson-eval-v1.2`.
 
 The suite still checks [v1.1](../docs/releases/v1.1.md) and earlier `handson-eval-v1` submissions against their original files. To reproduce a score, use the evaluator commit in its summary. Use the original checkout to resume an old run. Keep shards, retries and summaries within one protocol.
 
@@ -190,7 +192,10 @@ for converting measured world poses and returning absolute world-frame EEF52 tar
 
    Arguments after `--` go to `python -m handson.evaluation`, for example
    `--action-horizon 16 --render-stride 16` or `--policy-url ...`. The suite
-   sets `--task`, `--seed` and `--output` itself.
+   sets `--task`, `--seed` and `--output` itself. To include
+   [measured state history](../docs/custom_policy_integration.md#measured-state-history),
+   pass `--state-history-frames 31 --state-history-stride 1` after `--` for
+   the latest 31 measurements at control rate.
 4. **Summarize.** Pick a submission id `YYYYMMDD_<team>_<model>` (lowercase).
    This command writes `results.jsonl` (one row per planned trial) and
    `summary.json` (scores with 95% intervals):
@@ -218,6 +223,10 @@ for converting measured world poses and returning absolute world-frame EEF52 tar
    into the submission directory and fill it in. Keep its keys: fields that
    are not in the template are rejected. `parameters_billion`, `hardware`,
    `notes` and, outside `zero_shot`, `max_model_calls_per_trial` may be omitted.
+   If you enabled state history, copy `state_history_frames` and
+   `state_history_stride` from the `execution` section of `summary.json`
+   into `interface`. Omit both keys for runs that use only the current state,
+   including older receipts.
 7. **Check and open a pull request.** Run the check below, then open a pull
    request that adds only `leaderboard/submissions/<id>/`, holding exactly
    `metadata.yaml`, `results.jsonl` and `summary.json`. CI runs the same

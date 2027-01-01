@@ -1,8 +1,33 @@
-"""Episode-owned image history; recording never changes global functions."""
+"""Image and measured state histories owned by one episode."""
+from collections import deque
+
 import numpy as np
 
 from ..interfaces import RENDER_VIEWS
 from .contracts import require
+
+
+class StateHistory:
+    """Record every control step so each request can sample back from its own step."""
+
+    def __init__(self, frames=1, stride=1):
+        require(type(frames) is int and frames >= 1 and type(stride) is int and stride >= 1,
+                "State history frames and stride must be positive integers")
+        self.frames, self.stride = frames, stride
+        self._states = deque(maxlen=(frames - 1) * stride + 1)
+
+    def record(self, state):
+        if self.frames > 1:
+            self._states.append(np.array(state, dtype=np.float32, copy=True))
+
+    def request_fields(self):
+        if self.frames == 1:
+            return {}
+        # Until the window fills, index zero is the episode's initial measurement.
+        states = list(self._states)
+        last = len(states) - 1
+        samples = [states[max(0, last - i * self.stride)] for i in reversed(range(self.frames))]
+        return {"state_history": np.stack(samples)}
 
 
 class ImageHistory:

@@ -34,6 +34,9 @@ interface:
   transport: openpi_websocket     # openpi_websocket | http_physical_eef52
   action_horizon: 30              # actions executed per request (--action-horizon)
   history_frames: 1               # image frames per request (--history-frames)
+  # Include both fields only when state history is enabled. Match summary.json execution.
+  # state_history_frames: 31      # measured states per request, including the current state
+  # state_history_stride: 1       # control steps between measurements
   uses_task_identifier: false     # must be false: no routing by task id or seed
   max_model_calls_per_trial: null # zero_shot agents: per-trial model-call budget
 

@@ -15,6 +15,17 @@ from .contracts import require, write_new
 RETRIES, RETRY_WAIT_S = 3, 5.0
 
 
+def _observation(state, images, wire, state_history, *, paper_trial_index=None):
+    data = {"state": state, wire: images["main"]}
+    if paper_trial_index is not None:
+        # Preserve the archived T17 NPZ member order.
+        data["paper_trial_index"] = np.asarray(paper_trial_index)
+    data.update(wrist_left=images["wrist_left"], wrist_right=images["wrist_right"])
+    if state_history is not None:
+        data["state_history"] = state_history
+    return data
+
+
 class HoldTransport:
     def __init__(self, config):
         self.horizon = config.get("action_horizon", 30)
@@ -22,7 +33,7 @@ class HoldTransport:
     def start(self):
         return dict(diagnostic_only=True, action_dim=52)
 
-    def predict(self, state, images, index, seed):
+    def predict(self, state, images, index, seed, *, state_history=None):
         return np.repeat(np.asarray(state, dtype=np.float32)[None], self.horizon, axis=0)
 
     def close(self):
@@ -41,15 +52,13 @@ class HTTPTransport:
         with self.opener.open(self.config["endpoint"], timeout=30) as response:
             return json.load(response)
 
-    def predict(self, state, images, index, seed):
+    def predict(self, state, images, index, seed, *, state_history=None):
         c = self.config
         wire = c.get("front_wire_key", "front")
         require(wire in ("front", "base"), "Unknown policy image key")
+        observation = _observation(state, images, wire, state_history, paper_trial_index=c.get("paper_trial_index"))
         packet = io.BytesIO()
-        archive = ({"paper_trial_index": np.asarray(c["paper_trial_index"])}
-                   if "paper_trial_index" in c else {})
-        np.savez(packet, state=state, **{wire: images["main"]}, **archive,
-                 wrist_left=images["wrist_left"], wrist_right=images["wrist_right"],
+        np.savez(packet, **observation,
                  prompt=np.asarray(c["prompt"]), task=np.asarray(c.get("task", "")),
                  paper_variant=np.asarray(c.get("paper_variant") or ""),
                  seed=np.asarray(seed), request=np.asarray(index))
@@ -83,12 +92,14 @@ class OpenPITransport:
         self.client = WebsocketClientPolicy(host=self.config["host"], port=self.config["port"])
         return self.client.get_server_metadata()
 
-    def predict(self, state, images, index, seed):
+    def predict(self, state, images, index, seed, *, state_history=None):
         c = self.config
         wire = c.get("front_wire_key", "base")
-        return self.client.infer(dict(state=state, **{wire: images["main"]},
-            wrist_left=images["wrist_left"], wrist_right=images["wrist_right"],
-            prompt=c["prompt"]))["actions"]
+        require(isinstance(wire, str) and wire not in ("state", "state_history", "wrist_left", "wrist_right", "prompt"),
+                "Unknown policy image key")
+        observation = _observation(state, images, wire, state_history)
+        observation["prompt"] = c["prompt"]
+        return self.client.infer(observation)["actions"]
 
     def close(self):
         close = getattr(self.client, "close", None)
@@ -115,14 +126,13 @@ class PolicyClient:
             write_new(self.output / "READY.json", metadata)
         return metadata
 
-    def predict(self, state, images, index, seed):
+    def predict(self, state, images, index, seed, *, state_history=None):
         # Preserve websocket/diagnostic evidence. HTTP observations are already
         # represented by the videos and steps.jsonl, without per-request files.
         if self.kind != "http_physical_eef52":
-            np.savez(self.output / f"input_{index:03d}.npz", state=state,
-                     front=images["main"], wrist_left=images["wrist_left"],
-                     wrist_right=images["wrist_right"])
-        actions = self.transport.predict(state, images, index, seed)
+            np.savez(self.output / f"input_{index:03d}.npz",
+                     **_observation(state, images, "front", state_history))
+        actions = self.transport.predict(state, images, index, seed, state_history=state_history)
         actions = validate_actions(actions, self.config.get("action_horizon", 30))
         if self.kind == "openpi_websocket":
             np.save(self.output / f"actions_{index:03d}.npy", actions)
