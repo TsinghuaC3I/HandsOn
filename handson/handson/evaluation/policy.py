@@ -15,10 +15,12 @@ from .contracts import require, write_new
 RETRIES, RETRY_WAIT_S = 3, 5.0
 
 
-def _observation(state, images, wire, state_history):
-    require(wire in ("front", "base"), "Unknown policy image key")
-    data = {"state": state, wire: images["main"],
-            "wrist_left": images["wrist_left"], "wrist_right": images["wrist_right"]}
+def _observation(state, images, wire, state_history, *, paper_trial_index=None):
+    data = {"state": state, wire: images["main"]}
+    if paper_trial_index is not None:
+        # Preserve the archived T17 NPZ member order.
+        data["paper_trial_index"] = np.asarray(paper_trial_index)
+    data.update(wrist_left=images["wrist_left"], wrist_right=images["wrist_right"])
     if state_history is not None:
         data["state_history"] = state_history
     return data
@@ -53,10 +55,10 @@ class HTTPTransport:
     def predict(self, state, images, index, seed, *, state_history=None):
         c = self.config
         wire = c.get("front_wire_key", "front")
+        require(wire in ("front", "base"), "Unknown policy image key")
+        observation = _observation(state, images, wire, state_history, paper_trial_index=c.get("paper_trial_index"))
         packet = io.BytesIO()
-        archive = ({"paper_trial_index": np.asarray(c["paper_trial_index"])}
-                   if "paper_trial_index" in c else {})
-        np.savez(packet, **_observation(state, images, wire, state_history), **archive,
+        np.savez(packet, **observation,
                  prompt=np.asarray(c["prompt"]), task=np.asarray(c.get("task", "")),
                  paper_variant=np.asarray(c.get("paper_variant") or ""),
                  seed=np.asarray(seed), request=np.asarray(index))
@@ -93,6 +95,8 @@ class OpenPITransport:
     def predict(self, state, images, index, seed, *, state_history=None):
         c = self.config
         wire = c.get("front_wire_key", "base")
+        require(isinstance(wire, str) and wire not in ("state", "state_history", "wrist_left", "wrist_right", "prompt"),
+                "Unknown policy image key")
         observation = _observation(state, images, wire, state_history)
         observation["prompt"] = c["prompt"]
         return self.client.infer(observation)["actions"]

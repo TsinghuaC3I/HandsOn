@@ -151,13 +151,36 @@ class EntryTests(unittest.TestCase):
         finally:
             server.close()
 
-    def test_websocket_image_key_cannot_overwrite_state(self):
-        for wire in ('state', 'state_history'):
+    def test_websocket_custom_image_key(self):
+        for frames in (1, 5):
+            with self.subTest(state_history_frames=frames):
+                trial = self.trial(websocket=True, frames=1, wire='custom_rgb', state_history_frames=frames)
+                self.assertIsNone(trial['error'])
+                request = trial['requests'][0]
+                self.assertNotIn('base', request)
+                self.assertEqual(int(request['custom_rgb'][0, 0, 0]), value(0))
+                self.assertEqual('state_history' in request, frames > 1)
+
+    def test_websocket_image_key_cannot_overwrite_request_fields(self):
+        for wire in ('state', 'state_history', 'wrist_left', 'wrist_right', 'prompt'):
             with self.subTest(wire=wire):
                 trial = self.trial(websocket=True, frames=1, wire=wire, state_history_frames=5)
                 self.assertIsInstance(trial['error'], ValueError)
                 self.assertIn('Unknown policy image key', str(trial['error']))
                 self.assertFalse(trial['requests'])
+
+    def test_http_rejects_custom_image_key(self):
+        trial = self.trial(frames=1, wire='custom_rgb')
+        self.assertIsInstance(trial['error'], ValueError)
+        self.assertFalse(trial['requests'])
+
+    def test_http_keeps_archived_trial_field_order(self):
+        trial = self.trial(frames=1, paper_trial_index=0)
+        self.assertIsNone(trial['error'])
+        request = trial['requests'][0]
+        self.assertEqual(list(request), ['state', 'front', 'paper_trial_index', 'wrist_left', 'wrist_right',
+                                         'prompt', 'task', 'paper_variant', 'seed', 'request'])
+        self.assertEqual(request['paper_trial_index'].item(), 0)
 
     def test_state_history_keeps_independent_measurements_at_control_rate(self):
         history = entry.StateHistory(frames=31)
