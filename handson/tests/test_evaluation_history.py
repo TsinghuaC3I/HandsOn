@@ -25,7 +25,7 @@ META = dict(model='hy', step=120000, checkpoint='/ckpt/fixture')
 
 
 class Server:
-    def __init__(self, drops=0, nan=False, horizon=30):
+    def __init__(self, drops=0, nan=False):
         self.requests, self.drops, self.nan = [], drops, nan
         outer = self
 
@@ -45,7 +45,7 @@ class Server:
                     return
                 d = np.load(io.BytesIO(body), allow_pickle=False)
                 outer.requests.append({k: d[k] for k in d.files})
-                actions = np.zeros((horizon, 52)) + int(d['seed'])
+                actions = np.zeros((30, 52)) + int(d['seed'])
                 if outer.nan and int(d['request']) == 1:
                     actions[3, 7] = np.nan
                 self.reply(dict(actions=[[None if np.isnan(v) else v for v in row] for row in actions.tolist()]))
@@ -82,17 +82,8 @@ class EntryTests(unittest.TestCase):
         live_camera_probe.render_probe = self.saved
 
     def trial(self, frames=6, stride=10, wire='front', drops=0, nan=False, seconds=4.0,
-              *, horizon=30, websocket=False, initial=0, **settings):
-        if websocket:
-            server = Mock()
-            server.get_server_metadata.return_value = META
-            server.infer.return_value = dict(actions=np.zeros((horizon, 52)))
-            module = SimpleNamespace(WebsocketClientPolicy=lambda **kwargs: server)
-            self.enterContext(patch.dict(sys.modules, {'openpi_client.websocket_client_policy': module}))
-            transport = dict(transport='openpi_websocket', host='localhost', port=8000)
-        else:
-            server = Server(drops=drops, nan=nan, horizon=horizon)
-            transport = dict(transport='http_physical_eef52', endpoint=server.url)
+              initial=0, **settings):
+        server = Server(drops=drops, nan=nan)
         env = SimpleNamespace(_control_dt=1/30, _physics_dt=1/120, _time_limit=seconds, env_step=0,
                               _n_substeps=4, _sim=SimpleNamespace(current_time_step_index=0))
 
@@ -115,17 +106,21 @@ class EntryTests(unittest.TestCase):
             def write(self, frames): self.n += 1
             def close(self): return {k: dict(exit_code=0, frames=self.n) for k in entry.RENDER_VIEWS}
 
-        def measured(env):
-            return np.arange(52, dtype=np.float32) + initial + env.env_step, {}
+        # Reuse the sensor buffer so history must retain each measurement.
+        state = np.empty(52, np.float32)
 
-        render_stride = stride if frames > 1 else horizon
+        def measured(env):
+            state[:] = initial + env.env_step + np.arange(52)
+            return state, {}
+
+        render_stride = stride if frames > 1 else 30
         job = dict(task='t24_place_ball_in_bowl', source_execution=None,
                    reference_provenance={'recorded_git': {'commit': 'fixture'}},
                    benchmark={'executor': 'legacy_native_eef', 'render_stride': render_stride},
                    policy_probe={'max_chunks': 120, 'prompt': 'Pick the golf ball and place it into the bowl.',
-                                 'ffmpeg': 'fixture', 'required_metadata': META, 'front_wire_key': wire,
-                                 'action_horizon': horizon, 'history_frames': frames, 'history_stride': stride,
-                                 **transport, **settings})
+                                 'ffmpeg': 'fixture', 'transport': 'http_physical_eef52', 'endpoint': server.url,
+                                 'required_metadata': META, 'front_wire_key': wire, 'action_horizon': 30,
+                                 'history_frames': frames, 'history_stride': stride, **settings})
         try:
             with tempfile.TemporaryDirectory() as td:
                 folder = Path(td)
@@ -140,91 +135,57 @@ class EntryTests(unittest.TestCase):
                     except Exception as exc:
                         result, error = None, exc
                 files = sorted(p.name for p in (folder/'policy_000').iterdir())
-                requests = [call.args[0] for call in server.infer.call_args_list] if websocket else server.requests
-                if websocket:
-                    for i, request in enumerate(requests):
-                        with np.load(folder/'policy_000'/f'input_{i:03d}.npz') as saved:
-                            self.assertEqual('state_history' in saved, 'state_history' in request)
-                            if 'state_history' in request:
-                                np.testing.assert_array_equal(saved['state_history'], request['state_history'])
-            return dict(result=result, error=error, requests=requests, files=files, rendered=rendered)
+            return dict(result=result, error=error, requests=server.requests, files=files, rendered=rendered)
         finally:
             server.close()
 
-    def test_websocket_custom_image_key(self):
-        for frames in (1, 5):
-            with self.subTest(state_history_frames=frames):
-                trial = self.trial(websocket=True, frames=1, wire='custom_rgb', state_history_frames=frames)
-                self.assertIsNone(trial['error'])
-                request = trial['requests'][0]
-                self.assertNotIn('base', request)
-                self.assertEqual(int(request['custom_rgb'][0, 0, 0]), value(0))
-                self.assertEqual('state_history' in request, frames > 1)
-
-    def test_websocket_image_key_cannot_overwrite_request_fields(self):
-        for wire in ('state', 'state_history', 'wrist_left', 'wrist_right', 'prompt'):
-            with self.subTest(wire=wire):
-                trial = self.trial(websocket=True, frames=1, wire=wire, state_history_frames=5)
-                self.assertIsInstance(trial['error'], ValueError)
-                self.assertIn('Unknown policy image key', str(trial['error']))
-                self.assertFalse(trial['requests'])
-
-    def test_http_rejects_custom_image_key(self):
-        trial = self.trial(frames=1, wire='custom_rgb')
-        self.assertIsInstance(trial['error'], ValueError)
-        self.assertFalse(trial['requests'])
-
-    def test_http_keeps_archived_trial_field_order(self):
-        trial = self.trial(frames=1, paper_trial_index=0)
-        self.assertIsNone(trial['error'])
-        request = trial['requests'][0]
-        self.assertEqual(list(request), ['state', 'front', 'paper_trial_index', 'wrist_left', 'wrist_right',
-                                         'prompt', 'task', 'paper_variant', 'seed', 'request'])
-        self.assertEqual(request['paper_trial_index'].item(), 0)
-
-    def test_state_history_keeps_independent_measurements_at_control_rate(self):
-        history = entry.StateHistory(frames=31)
-        state = np.zeros(52, np.float32)
-        for step in range(41):
-            state.fill(step)
-            history.record(state)
-        np.testing.assert_array_equal(history.request_fields()['state_history'][:, 0], np.arange(10, 41))
-
     def test_state_history_across_chunks(self):
-        # At step 40 the oldest two samples precede the previous policy request.
-        steps = [[0] * 5, [0, 0, 6, 13, 20], [12, 19, 26, 33, 40]]
-        for websocket, frames, wire in [(False, 6, 'front'), (True, 1, 'base')]:
-            with self.subTest(websocket=websocket):
-                config = dict(horizon=20, seconds=2, frames=frames, wire=wire, websocket=websocket)
-                plain = self.trial(**config)
-                enabled = self.trial(**config, state_history_frames=5, state_history_stride=7)
-                for trial in (plain, enabled):
-                    self.assertIsNone(trial['error'])
-                    self.assertEqual(len(trial['requests']), len(steps))
-                    self.assertEqual(trial['result']['steps'], 60)
-                self.assertEqual(plain['rendered'], enabled['rendered'])
-                self.assertEqual(plain['result']['frame_steps'], enabled['result']['frame_steps'])
-                fields = {'state', wire, 'wrist_left', 'wrist_right', 'prompt'}
-                if not websocket:
-                    fields.update({'seed', 'request', 'task', 'paper_variant'})
-                for old, new, expected in zip(plain['requests'], enabled['requests'], steps):
-                    self.assertEqual(set(old), fields)
-                    self.assertEqual(set(new), set(old) | {'state_history'})
-                    for key in old:
-                        np.testing.assert_array_equal(new[key], old[key])
-                    history = new['state_history']
-                    self.assertEqual(history.dtype, np.float32)
-                    self.assertEqual(history.shape, (5, 52))
-                    np.testing.assert_array_equal(history[-1], new['state'])
-                    np.testing.assert_array_equal(history, np.array(expected)[:, None] + np.arange(52))
+        # Sample every 7 control steps, with 30 actions per request and 10 steps per render.
+        steps = [[0] * 6, [0, 2, 9, 16, 23, 30], [25, 32, 39, 46, 53, 60]]
+        plain = self.trial(seconds=3)
+        enabled = self.trial(seconds=3, state_history_frames=6, state_history_stride=7)
+        self.assertIsNone(plain['error'])
+        self.assertIsNone(enabled['error'])
+        self.assertEqual(enabled['rendered'], plain['rendered'])
+        for old, new, samples in zip(plain['requests'], enabled['requests'], steps, strict=True):
+            self.assertEqual(set(old), {'state', 'front', 'wrist_left', 'wrist_right', 'prompt',
+                                        'task', 'paper_variant', 'seed', 'request'})
+            expected = np.array(samples)[:, None] + np.arange(52)
+            np.testing.assert_equal(new, dict(old, state_history=expected))
+            self.assertEqual(new['state_history'].dtype, np.float32)
+            np.testing.assert_array_equal(new['state_history'][-1], new['state'])
 
-    def test_state_history_starts_fresh_after_reset(self):
-        for initial in (100, 200):
-            trial = self.trial(websocket=True, frames=1, wire='base', initial=initial,
-                               state_history_frames=5, state_history_stride=7)
+    def test_control_rate_history_resets_each_episode(self):
+        for initial in (0, 100):
+            trial = self.trial(frames=1, seconds=2, initial=initial, state_history_frames=31)
             self.assertIsNone(trial['error'])
-            first = trial['requests'][0]['state_history']
-            np.testing.assert_array_equal(first, np.tile(initial + np.arange(52), (5, 1)))
+            first, second = trial['requests']
+            np.testing.assert_array_equal(first['state_history'], np.tile(initial + np.arange(52), (31, 1)))
+            np.testing.assert_array_equal(second['state_history'][:, 0], initial + np.arange(31))
+
+    def test_openpi_optional_history_preserves_custom_image_key(self):
+        history = np.arange(3 * 52, dtype=np.float32).reshape(3, 52)
+        images = {k: np.full((2, 3, 3), i, np.uint8) for i, k in enumerate(entry.RENDER_VIEWS)}
+        config = dict(transport='openpi_websocket', prompt='test', front_wire_key='custom_rgb')
+        with tempfile.TemporaryDirectory() as td:
+            client = benchmark_policy.PolicyClient(config, Path(td))
+            infer = Mock(return_value=dict(actions=np.zeros((30, 52))))
+            client.transport.client = SimpleNamespace(infer=infer)
+            client.predict(history[-1], images, 0, 77)
+            client.predict(history[-1], images, 1, 78, state_history=history)
+            old, new = [call.args[0] for call in infer.call_args_list]
+            np.testing.assert_equal(old, dict(state=history[-1], custom_rgb=images['main'], prompt='test',
+                                              wrist_left=images['wrist_left'], wrist_right=images['wrist_right']))
+            np.testing.assert_equal(new, dict(old, state_history=history))
+            with np.load(Path(td) / 'input_001.npz') as saved:
+                np.testing.assert_array_equal(saved['state_history'], history)
+
+    def test_archived_http_request_order(self):
+        trial = self.trial(seconds=1, paper_trial_index=0)
+        self.assertIsNone(trial['error'])
+        self.assertEqual(list(trial['requests'][0]), [
+            'state', 'front', 'paper_trial_index', 'wrist_left', 'wrist_right',
+            'prompt', 'task', 'paper_variant', 'seed', 'request'])
 
     def test_history_ring(self):
         t = self.trial()

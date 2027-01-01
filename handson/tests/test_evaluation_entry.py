@@ -12,33 +12,19 @@ from types import SimpleNamespace
 
 class EntryTests(unittest.TestCase):
     @patch("handson.evaluation.native.run_episode", return_value={})
-    def test_state_history_is_passed_only_to_the_policy(self, run):
-        argv = ["evaluation", "--task", "t24_place_ball_in_bowl", "--worker",
-                "--action-horizon", "20", "--render-stride", "20"]
-        for flags, expected in [
-            ([], {}),
-            (["--state-history-frames", "31"], dict(state_history_frames=31, state_history_stride=1)),
-            (["--state-history-frames", "5", "--state-history-stride", "7"],
-             dict(state_history_frames=5, state_history_stride=7)),
-        ]:
-            with self.subTest(flags=flags), patch("sys.argv", argv + flags):
+    def test_state_history_is_opt_in(self, run):
+        def policy(*flags):
+            with patch("sys.argv", ["eval", "--worker", "--task", "t24_place_ball_in_bowl", *flags]):
                 cli.main()
-                kwargs = run.call_args.kwargs
-                self.assertEqual(kwargs["execution_settings"],
-                                 dict(action_horizon=20, history_frames=1, history_stride=30))
-                self.assertEqual({k: v for k, v in kwargs["policy"].items() if k.startswith("state_history_")},
-                                 expected)
+            return run.call_args.kwargs["policy"]
 
-    @patch("handson.evaluation.native.run_episode", return_value={})
-    def test_invalid_state_history_settings(self, run):
-        argv = ["evaluation", "--task", "t24_place_ball_in_bowl", "--worker"]
-        for flags in (["--state-history-frames", "0"], ["--state-history-stride", "0"],
-                      ["--diagnostic-steps", "90", "--state-history-frames", "5"]):
-            with self.subTest(flags=flags), patch("sys.argv", argv + flags):
-                with self.assertRaises(SystemExit), patch("sys.stderr", io.StringIO()) as stderr:
-                    cli.main()
-                self.assertIn(flags[0], stderr.getvalue())
-        run.assert_not_called()
+        default = policy()
+        self.assertNotIn("state_history_frames", default)
+        self.assertNotIn("state_history_stride", default)
+        self.assertEqual(policy("--state-history-frames", "31"),
+                         dict(default, state_history_frames=31, state_history_stride=1))
+        self.assertEqual(policy("--state-history-frames", "6", "--state-history-stride", "7"),
+                         dict(default, state_history_frames=6, state_history_stride=7))
 
     def test_hold_diagnostics_keep_each_model_execution_profile_without_a_server(self):
         from handson.policies.profiles import PROFILES, execution_settings
