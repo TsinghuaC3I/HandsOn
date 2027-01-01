@@ -115,9 +115,9 @@ use the native factory or convert its actions to EEF52.
   names, goal readers and native evaluation hooks. Language/goal assets live
   under `handson/tasks/assets` and are shared with model servers.
 - `handson.evaluation`: episode lifecycle, rendering, transport, recording
-  and result handling. `ImageHistory` belongs to one rollout; HTTP, websocket
-  and held-action clients own their transports without changing global methods
-  or the global HTTP opener. Task-specific hooks live in `task_adapters`.
+  and result handling. Each rollout owns its `ImageHistory` and `StateHistory`.
+  HTTP, websocket and held-action clients own their transports without changing
+  global methods or the global HTTP opener. Task-specific hooks live in `task_adapters`.
 - `handson.policies.profiles.PROFILES`: model loader, accepted asset options,
   task splits, history/horizons and original noise-stream settings. Add a model
   here and implement `Policy.predict(state, images, prompt, seed)` in an adapter;
@@ -154,11 +154,48 @@ python -m handson.evaluation --task t12_load_and_start_microwave \
 ```
 
 The default action horizon is 30. A checkpoint that executes 16 actions per
-request uses `--action-horizon 16 --render-stride 16`. For HTTP history models,
+request uses `--action-horizon 16 --render-stride 16`. For HTTP image history,
 set the checkpoint's `--history-frames` and `--history-stride`; render stride
 must equal history stride and divide the horizon. Images then have a leading
 history dimension, oldest first. The initial image fills missing past frames.
 No future state or demonstration action is supplied.
+
+### Measured state history
+
+Both OpenPI websocket and HTTP NPZ requests always include the current
+`state` with shape `(52,)`. Set `--state-history-frames N` above 1 to also
+receive `state_history`, a float32 array of shape `(N, 52)` ordered from oldest
+to newest. Its last row equals `state`. Both state history flags take positive
+integers and default to 1, so the default request has no `state_history` key.
+
+In this example the evaluator requests actions and captures images every 20
+control steps. Each request includes the latest 31 measurements at 30 Hz.
+
+```bash
+python -m handson.evaluation --task t12_load_and_start_microwave \
+  --host 127.0.0.1 --port 8000 --action-horizon 20 --render-stride 20 \
+  --state-history-frames 31 --state-history-stride 1 --output outputs/state-history
+```
+
+Custom servers can read `request["state_history"]` from the websocket
+observation or the loaded NPZ packet. The packaged paper adapters continue
+to use only the current `state` for proprioception.
+
+The evaluator records measured EEF52 states across action chunks. It starts
+each episode with the initial measurement and repeats it for missing history.
+`--state-history-stride` counts control steps back from the current request,
+independently of image history and rendering. With five frames and stride 7,
+the request at step 20 contains steps `[0, 0, 6, 13, 20]`, and the request at
+step 40 contains `[12, 19, 26, 33, 40]`. No extra renders or requests are needed.
+
+State history requires a policy connection. Use `--max-policy-steps` for a
+bounded run with a server. The `--diagnostic-steps` hold mode has no server.
+
+The CLI records `state_history_frames` and `state_history_stride` together in
+`JOB.json` under `policy_probe`. If you call `run_episode` directly, put both
+keys in `policy` when enabled and omit both when disabled. Older receipts
+remain valid. See the [submission guide](../leaderboard/README.md) for
+recording these settings in leaderboard metadata.
 
 ## Rendering and timing
 

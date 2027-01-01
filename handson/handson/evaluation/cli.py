@@ -51,6 +51,10 @@ def main():
     parser.add_argument("--action-horizon", type=int)
     parser.add_argument("--history-frames", type=int)
     parser.add_argument("--history-stride", type=int)
+    parser.add_argument("--state-history-frames", type=int, default=1,
+                        help="Measured EEF52 states per request, including the current state (1 disables history)")
+    parser.add_argument("--state-history-stride", type=int, default=1,
+                        help="Control steps between state samples, independent of rendering and action horizon (default 1)")
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--policy-url", help="Original physical EEF52 HTTP policy endpoint")
     parser.add_argument("--policy-metadata", type=Path, help="Expected HTTP model/checkpoint metadata JSON")
@@ -146,6 +150,10 @@ def main():
         parser.error("--max-policy-steps cannot be combined with --diagnostic-steps")
     if args.action_horizon < 1 or args.history_frames < 1:
         parser.error("action horizon and history frames must be positive")
+    if args.state_history_frames < 1 or args.state_history_stride < 1:
+        parser.error("--state-history-frames and --state-history-stride must be positive")
+    if args.diagnostic_steps and args.state_history_frames > 1:
+        parser.error("State history requires a policy and cannot be used with --diagnostic-steps")
     from .schedule import RenderSchedule
     RenderSchedule(args.render_stride, args.action_horizon)
     if args.history_frames > 1 and (args.history_stride != args.render_stride
@@ -203,9 +211,8 @@ def main():
     else:
         policy = dict(transport="openpi_websocket", host=args.host, port=args.port,
                       required_metadata=metadata, front_wire_key="base")
-    if policy is not None:
-        policy.update(task=task, action_horizon=args.action_horizon, history_frames=args.history_frames,
-                      history_stride=args.history_stride)
+    if policy is not None and args.state_history_frames > 1:
+        policy.update(state_history_frames=args.state_history_frames, state_history_stride=args.state_history_stride)
     from .native import run_episode
     result = run_episode(task, args.output, seed=args.seed, policy=policy,
                          diagnostic_steps=args.diagnostic_steps, render_stride=args.render_stride,

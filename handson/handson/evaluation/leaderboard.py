@@ -47,6 +47,7 @@ TRACKS = {
         description="No HandsOn demonstrations or finetuning, e.g. prompted foundation-model agents."),
 }
 TRANSPORTS = ("openpi_websocket", "http_physical_eef52")
+STATE_HISTORY_FIELDS = {"state_history_frames": 2, "state_history_stride": 1}  # minimum values when enabled
 MODEL_TYPES = ("VLA", "WAM", "DP", "IL", "VLM", "LLM", "Agent", "RL", "Other")
 # Digest of the first 100 public (task, candidate, seed) triples of all 66 tasks.
 PUBLIC_UNIVERSE_SHA256 = "b374ad0c2d0bfae1d93f8ecf8034c948f3c5a97fa4edda3aa15c96a91f9e464d"
@@ -355,9 +356,11 @@ def assign(run, plan):
 
 def _execution(job):
     probe = job.get("policy_probe", {})
+    # Leave older rows byte-for-byte unchanged, including their results digest.
     return dict(transport=probe.get("transport"), action_horizon=probe.get("action_horizon"),
                 history_frames=probe.get("history_frames", 1), history_stride=probe.get("history_stride"),
-                render_stride=job.get("benchmark", {}).get("render_stride"))
+                render_stride=job.get("benchmark", {}).get("render_stride"),
+                **{key: probe[key] for key in STATE_HISTORY_FIELDS if key in probe})
 
 
 def _attempt_commit(attempt, defaults):
@@ -541,6 +544,8 @@ REQUIRED_METADATA = {
 # The remaining fields of templates/metadata.yaml; any other key is rejected.
 OPTIONAL_METADATA = {
     ("model", "parameters_billion"): "a positive number or null",
+    ("interface", "state_history_frames"): "an integer greater than 1",
+    ("interface", "state_history_stride"): "a positive integer",
     ("interface", "max_model_calls_per_trial"): "a positive integer or null",
     ("hardware",): "a string",
     ("notes",): "a string",
@@ -581,6 +586,13 @@ def _has_type(value, kind):
 
 def _count(value, minimum=0, nullable=False):
     return (nullable and value is None) or (type(value) is int and value >= minimum)
+
+
+def _state_history_errors(settings, path):
+    if not any(key in settings for key in STATE_HISTORY_FIELDS):
+        return []
+    return [f"{path}.{key} must be {OPTIONAL_METADATA['interface', key]} when reporting state history"
+            for key, minimum in STATE_HISTORY_FIELDS.items() if not _count(settings.get(key), minimum)]
 
 
 def _valid_date(text):
@@ -669,6 +681,8 @@ def _metadata_errors(metadata, track):
         value = _get(metadata, ("interface", key))
         if type(value) is int and value < 1:
             errors.append(f"metadata.interface.{key} must be at least 1")
+    if isinstance(metadata.get("interface"), dict):
+        errors.extend(_state_history_errors(metadata["interface"], "metadata.interface"))
     email = _get(metadata, ("submission", "contact_email"))
     if isinstance(email, str) and email.strip() and not EMAIL.match(email.strip()):
         errors.append("metadata.submission.contact_email must be an email address")
@@ -722,11 +736,14 @@ def _row_shape_errors(row):
     if not all(row[key] is None or isinstance(row[key], str) for key in ("goal_id", "prompt_variant", "setting_id")):
         errors.append("goal_id, prompt_variant and setting_id must be strings or null")
     execution = row["execution"]
-    if not (isinstance(execution, dict) and set(execution) == set(EXECUTION_FIELDS)
+    if not (isinstance(execution, dict) and set(execution).difference(STATE_HISTORY_FIELDS) == set(EXECUTION_FIELDS)
             and isinstance(execution["transport"], str) and _count(execution["action_horizon"], 1)
             and _count(execution["history_frames"], 1) and _count(execution["history_stride"], 1, nullable=True)
             and _count(execution["render_stride"], 1, nullable=True)):
-        errors.append(f"execution must have exactly {list(EXECUTION_FIELDS)} with positive integer settings")
+        errors.append(f"execution must have {list(EXECUTION_FIELDS)} with positive integer settings "
+                      f"and no extra fields except {list(STATE_HISTORY_FIELDS)}")
+    else:
+        errors.extend(_state_history_errors(execution, "execution"))
     return errors
 
 
@@ -884,7 +901,7 @@ def validate_submission(path, *, git_repo=None, git_ref=None):
     execution = summary.get("execution") or {}
     if not summary.get("consistent_execution"):
         errors.append("all trials must use one transport, horizon and history setting")
-    for key in ("transport", "action_horizon", "history_frames"):
+    for key in ("transport", "action_horizon", "history_frames", *STATE_HISTORY_FIELDS):
         if execution.get(key) != _get(metadata, ("interface", key)):
             errors.append(f"metadata.interface.{key} differs from the recorded execution ({execution.get(key)})")
     return dict(errors=errors, warnings=warnings)

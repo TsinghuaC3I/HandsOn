@@ -9,7 +9,7 @@ from ..eef52 import live_state, command_readback, EEF52Control
 from .evidence import Videos, native_return, json_safe
 from .schedule import RenderSchedule
 from .policy import PolicyClient
-from .history import ImageHistory
+from .history import ImageHistory, StateHistory
 from .readback import physics_tick
 from ..tasks.registry import TASKS
 
@@ -98,6 +98,7 @@ def run(env, job, output, number, seed, capture):
     schedule = RenderSchedule(spec.get('render_stride',30), horizon, round(1/env._control_dt))
     history = ImageHistory(cfg.get('history_frames', 1), cfg.get('history_stride', schedule.stride),
                            horizon, schedule.stride)
+    state_history = StateHistory(cfg.get('state_history_frames', 1), cfg.get('state_history_stride', 1))
     require(spec['executor'] == 'legacy_native_eef' and job.get('source_execution') is None,
             'Unified benchmark must execute native EEF commands')
     bound = int(math.ceil(env._time_limit/env._control_dt)) - int(env.env_step)
@@ -138,17 +139,20 @@ def run(env, job, output, number, seed, capture):
         videos = Videos(folder, frames, fps=1/(env._control_dt*schedule.stride), ffmpeg=cfg['ffmpeg'])
         before = time.monotonic(); videos.write(frames); timing['video'] += time.monotonic()-before
         with (folder/'steps.jsonl').open('x') as events:
+            state, _ = live_state(env)
+            state_history.record(state)
             for request_index in range(math.ceil(bound/horizon)):
-                state, measured = live_state(env)
                 before = time.monotonic()
-                actions = policy.predict(state, history.views(frames, request_index), request_index, policy_seed+request_index)
+                actions = policy.predict(state, history.views(frames, request_index), request_index,
+                                         policy_seed+request_index, **state_history.request_fields())
                 timing['inference'] += time.monotonic()-before
                 for action_index, action in enumerate(actions):
                     tick = physics_tick(env); before = time.monotonic()
                     guard = lift_guard_snapshot(env) if executed == 0 else None
                     returned = native_return(control.step(action))
                     command = control.last_command
-                    live_state(env)  # Validate finite measured state, including terminal actions.
+                    state, _ = live_state(env)  # Validate even the terminal measurement.
+                    state_history.record(state)
                     timing['physics'] += time.monotonic()-before; executed += 1
                     require(physics_tick(env)-tick == env._n_substeps,
                             'Wrong physical ticks per command')

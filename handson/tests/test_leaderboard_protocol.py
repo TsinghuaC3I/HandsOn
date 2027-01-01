@@ -170,6 +170,27 @@ def test_summary_skips_reset_rejections_and_validates(tmp_path):
     assert report["errors"] == [] and report["warnings"] == []
 
 
+def test_state_history_round_trips_and_must_match_metadata(tmp_path, monkeypatch):
+    monkeypatch.setitem(lb.TRACKS["zero_shot"], "trials", dict(core=1, transfer=1))
+    history = dict(state_history_frames=7, state_history_stride=8)
+    for key, value in history.items():
+        monkeypatch.setitem(EXECUTION, key, value)
+    run, _ = _run(tmp_path)
+    out, summary, rows = _submission(tmp_path, run)
+    assert summary["execution"] == rows[0]["execution"] == dict(EXECUTION, render_stride=30)
+    assert any("interface.state_history_frames" in e for e in lb.validate_submission(out)["errors"])
+    path = out / "metadata.yaml"
+    meta = yaml.safe_load(path.read_text())
+    meta["interface"].update(history)
+    path.write_text(yaml.safe_dump(meta))
+    assert lb.validate_submission(out)["errors"] == []
+    meta["interface"]["state_history_stride"] = 9
+    path.write_text(yaml.safe_dump(meta))
+    assert any("interface.state_history_stride" in e for e in lb.validate_submission(out)["errors"])
+    rows[0]["execution"]["state_history_stride"] = 9
+    assert not lb.build_summary(rows, "zero_shot", [IDENTITY])["consistent_execution"]
+
+
 def test_validator_rejects_tampering(tmp_path):
     run, _ = _run(tmp_path, rejected={(T01, 2)})
     out, summary, rows = _submission(tmp_path, run)
@@ -279,6 +300,10 @@ def test_result_rows_have_exact_field_types(tmp_path):
     assert any("40-character" in e for e in errors(scored, evaluator_commit="abc"))
     assert any("SHA-256" in e for e in errors(scored, result_sha256=None))
     assert any("execution must have" in e for e in errors(scored, execution=dict(rows[scored]["execution"], extra=1)))
+    for invalid in (dict(state_history_frames=7), dict(state_history_stride=8),
+                    dict(state_history_frames=1, state_history_stride=8),
+                    dict(state_history_frames=7, state_history_stride=True)):
+        assert any("state_history" in e for e in errors(scored, execution=dict(rows[scored]["execution"], **invalid)))
     assert any("sets execution" in e for e in errors(skipped, execution=rows[scored]["execution"]))
     assert any("attempt_NN" in e for e in errors(skipped, scored_attempt="attempt_x"))
     _write_rows(out, rows)
