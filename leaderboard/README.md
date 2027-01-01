@@ -33,7 +33,9 @@ Planned trials without a scored outcome count as failures.
 
 HandsOn major versions follow dataset generations. The v1 series uses the PhysX/Wuji1 data. The v2 designation is reserved for the Newton/Wuji2 benchmark.
 
-**Evaluator version.** [HandsOn v1.2](../docs/releases/v1.2.md) corrects the T17 instructions and records both hands' lid contacts in Comb03. Start from a clean `v1.2` checkout and a fresh output directory. Use the matching policy server and rebuild FastWAM or Motus text caches for T17. Keep the packaged prompts unchanged.
+**Evaluator version.** [HandsOn v1.2](../docs/releases/v1.2.md) corrects the T17 instructions and records both hands' lid contacts in Comb03. Start from a clean checkout and a fresh output directory. Use the matching policy server and rebuild FastWAM or Motus text caches for T17. Keep the packaged prompts unchanged.
+
+Use the `v1.2` tag for the original release. [Measured state history](../docs/custom_policy_integration.md#measured-state-history) was added after that release. To enable it, use a commit on `main` where `python -m handson.evaluation --help` lists both `--state-history-frames` and `--state-history-stride`. The submission protocol remains `handson-eval-v1.2`.
 
 The suite still checks [v1.1](../docs/releases/v1.1.md) and earlier `handson-eval-v1` submissions against their original files. To reproduce a score, use the evaluator commit in its summary. Use the original checkout to resume an old run. Keep shards, retries and summaries within one protocol.
 
